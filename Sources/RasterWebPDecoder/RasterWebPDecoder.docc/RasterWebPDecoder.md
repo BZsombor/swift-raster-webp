@@ -23,6 +23,8 @@ while let frame = try decoder.nextFrame() {
 
 The decoder handles lossless (VP8L) and lossy (VP8) images, transparency and animations. For an animation, ``WebPDecoder`` returns the first frame.
 
+Decoded images are `WebPImage` values, with a `WebPPixelFormat` and a `WebPAlphaMode` from RasterWebPCore, which this module re-exports.
+
 Every input is treated as untrusted. Invalid data produces a `WebPError`, and ``WebPDecodingLimits`` restricts the resources that a file can use.
 
 ## Topics
@@ -30,7 +32,6 @@ Every input is treated as untrusted. Invalid data produces a `WebPError`, and ``
 ### Decoding
 
 - ``WebPDecoder``
-- ``WebPImage``
 
 ### Decoding animations
 
@@ -41,6 +42,4 @@ Every input is treated as untrusted. Invalid data produces a `WebPError`, and ``
 ### Configuring the output
 
 - ``WebPDecodingOptions``
-- ``WebPPixelFormat``
-- ``WebPAlphaMode``
 - ``WebPDecodingLimits``
