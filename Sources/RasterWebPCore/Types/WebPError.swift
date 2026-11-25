@@ -110,6 +110,7 @@ extension WebPError {
         case invalidImageSize
         case pixelBufferTooSmall
         case invalidInputBytesPerRow
+        case premultipliedImage
 
         var kind: Kind {
             switch self {
@@ -134,7 +135,7 @@ extension WebPError {
                 .limitExceeded
             case .outputBufferTooSmall, .invalidBytesPerRow:
                 .invalidOutputBuffer
-            case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow:
+            case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow, .premultipliedImage:
                 .invalidImage
             }
         }
@@ -188,6 +189,7 @@ extension WebPError {
             case .invalidImageSize: "The image width or height is zero or larger than 16383 pixels."
             case .pixelBufferTooSmall: "The pixel buffer is too small for the image size."
             case .invalidInputBytesPerRow: "The input row size is too small for the image width."
+            case .premultipliedImage: "The image has premultiplied alpha, which cannot be encoded losslessly."
             }
         }
     }

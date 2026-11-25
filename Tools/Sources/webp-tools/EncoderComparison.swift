@@ -1,11 +1,33 @@
 import Foundation
 import RasterWebP
 
+#if canImport(Glibc)
+    import Glibc
+#endif
+
 /// The `cwebp -z` presets that the encoder is measured against.
 private let libwebpLevels = [0, 1, 3, 6, 9]
 
 /// The level whose sizes the others are compared with: the default of `cwebp -lossless`.
-private let referenceLevel = 6
+private let referenceKey = "libwebp-z6"
+
+/// This package's effort levels, by the names that the command line uses.
+private let efforts: [(name: String, effort: WebPEncodingEffort)] = [
+    ("fast", .fast), ("balanced", .balanced), ("best", .best),
+]
+
+/// The cache format: libwebp encodes raw PAM pixels, so no decoder's memory hides the encoder's.
+private let cacheFormat = "pam"
+
+/// One column of the report: a libwebp level or one of this package's efforts.
+private struct Column {
+    let title: String
+    let key: String
+}
+
+private let columns =
+    libwebpLevels.map { Column(title: "`-z \($0)`", key: "libwebp-z\($0)") }
+    + efforts.map { Column(title: "`\($0.name)`", key: "swift-\($0.name)") }
 
 /// One image of the encoder corpus: a lossless WebP file in a directory named after its category.
 private struct CorpusImage {
@@ -25,11 +47,12 @@ private struct EncodingResult {
     let memoryGrowth: Int
 }
 
-/// Measures libwebp's lossless encoder on every image of the encoder corpus, at every level in
-/// `libwebpLevels`, and prints the totals per category.
+/// Measures libwebp's lossless encoder at every level in `libwebpLevels`, and this package's
+/// encoder at every effort, on every image of the encoder corpus. Prints the totals per category.
 ///
-/// Measuring the slowest level takes minutes, so the results are kept in `cache` and reused
-/// while the libwebp version stays the same.
+/// Every file that this package writes is decoded with libwebp and must give back the image.
+/// Measuring libwebp's slowest level takes about half an hour, so libwebp's results are kept in
+/// `cache` and reused while the libwebp version stays the same.
 func compareEncoders(corpus: URL, cache: URL) throws {
     let images = try loadCorpus(corpus)
     guard !images.isEmpty else {
@@ -41,25 +64,35 @@ func compareEncoders(corpus: URL, cache: URL) throws {
         let version = try runTool(oracle.path, ["-version"]).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
         var results = loadCache(cache, version: version)
+        let pixels = work.appendingPathComponent("image.pam")
+        let encoded = work.appendingPathComponent("encoded.webp")
 
         for image in images {
-            for level in libwebpLevels where results[cacheKey(image, level)] == nil {
+            let decoded = try WebPDecoder.decode([UInt8](try Data(contentsOf: image.file)))
+            try writePAM(decoded, to: pixels)
+
+            for level in libwebpLevels where results[key(image, "libwebp-z\(level)")] == nil {
                 // The slowest level takes seconds per image, so one run is enough there.
                 let runs = level == 9 ? 1 : 3
-                let output = try runTool(oracle.path, ["-encode", String(level), String(runs), image.file.path])
-                let fields = output.output.split(whereSeparator: \.isWhitespace)
-                guard output.succeeded, fields.count == 3,
-                    let bytes = Int(fields[0]), let milliseconds = Double(fields[1]), let growth = Int(fields[2])
-                else {
-                    throw ToolFailure(description: "lossless-oracle failed on \(image.key): \(output.output)")
-                }
-                results[cacheKey(image, level)] = EncodingResult(
-                    bytes: bytes,
-                    milliseconds: milliseconds,
-                    memoryGrowth: growth
+                results[key(image, "libwebp-z\(level)")] = try measure(
+                    oracle.path,
+                    ["-encode", String(level), String(runs), pixels.path],
+                    image
                 )
             }
             try saveCache(results, version: version, to: cache)
+
+            for (name, _) in efforts {
+                results[key(image, "swift-\(name)")] = try measure(
+                    CommandLine.arguments[0],
+                    ["encode-one", name, "3", pixels.path, encoded.path],
+                    image
+                )
+                let check = try runTool(oracle.path, ["-verify", image.file.path, encoded.path])
+                guard check.succeeded else {
+                    throw ToolFailure(description: "libwebp rejects the \(name) file of \(image.key): \(check.output)")
+                }
+            }
         }
 
         print("libwebp \(version), \(images.count) images, \(megapixels(images)) Mpx\n")
@@ -67,8 +100,80 @@ func compareEncoders(corpus: URL, cache: URL) throws {
     }
 }
 
-private func cacheKey(_ image: CorpusImage, _ level: Int) -> String {
-    "\(image.key)\tlibwebp-z\(level)"
+/// Encodes a PAM file in a process of its own, so that the growth of the peak memory belongs to
+/// this encoding alone, and prints the size, the shortest time and the memory growth.
+func encodeOne(effort name: String, runs: Int, source: URL, output: URL) throws {
+    guard let effort = efforts.first(where: { $0.name == name })?.effort else {
+        throw ToolFailure(description: "Unknown effort \(name)")
+    }
+    let (width, height, pixels) = try readPAM(source)
+    let options = WebPEncodingOptions(effort: effort)
+    let clock = ContinuousClock()
+
+    var best = Double.infinity
+    var file: [UInt8] = []
+    var growth = 0
+    for run in 0..<runs {
+        let before = peakMemory()
+        let start = clock.now
+        file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
+        let elapsed = start.duration(to: clock.now).components
+        if run == 0 {
+            growth = peakMemory() - before
+        }
+        best = min(best, Double(elapsed.seconds) * 1e3 + Double(elapsed.attoseconds) * 1e-15)
+    }
+    try Data(file).write(to: output)
+    print("\(file.count)\t\(String(format: "%.3f", best))\t\(growth)")
+}
+
+/// The peak resident memory of this process, in bytes.
+private func peakMemory() -> Int {
+    var usage = rusage()
+    #if os(Linux)
+        getrusage(__rusage_who_t(RUSAGE_SELF.rawValue), &usage)
+        return usage.ru_maxrss * 1024
+    #else
+        getrusage(RUSAGE_SELF, &usage)
+        return usage.ru_maxrss
+    #endif
+}
+
+private func measure(_ program: String, _ arguments: [String], _ image: CorpusImage) throws -> EncodingResult {
+    let output = try runTool(program, arguments)
+    let fields = output.output.split(whereSeparator: \.isWhitespace)
+    guard output.succeeded, fields.count == 3,
+        let bytes = Int(fields[0]), let milliseconds = Double(fields[1]), let growth = Int(fields[2])
+    else {
+        throw ToolFailure(description: "\(program) \(arguments.first ?? "") failed on \(image.key): \(output.output)")
+    }
+    return EncodingResult(bytes: bytes, milliseconds: milliseconds, memoryGrowth: growth)
+}
+
+private func key(_ image: CorpusImage, _ column: String) -> String {
+    "\(image.key)\t\(column)"
+}
+
+private func writePAM(_ image: WebPImage, to url: URL) throws {
+    let header = "P7\nWIDTH \(image.width)\nHEIGHT \(image.height)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"
+    try (Data(header.utf8) + Data(image.pixels)).write(to: url)
+}
+
+private func readPAM(_ url: URL) throws -> (width: Int, height: Int, pixels: [UInt8]) {
+    let data = try Data(contentsOf: url)
+    guard let end = data.range(of: Data("ENDHDR\n".utf8)) else {
+        throw ToolFailure(description: "\(url.lastPathComponent) has no PAM header")
+    }
+    let header = String(decoding: data[..<end.lowerBound], as: UTF8.self)
+    func field(_ name: String) -> Int? {
+        header.split(separator: "\n").first { $0.hasPrefix(name + " ") }.flatMap { Int($0.dropFirst(name.count + 1)) }
+    }
+    guard let width = field("WIDTH"), let height = field("HEIGHT"), field("DEPTH") == 4,
+        data.count - end.upperBound == width * height * 4
+    else {
+        throw ToolFailure(description: "\(url.lastPathComponent) is not a four-channel PAM file")
+    }
+    return (width, height, [UInt8](data[end.upperBound...]))
 }
 
 private func loadCorpus(_ corpus: URL) throws -> [CorpusImage] {
@@ -92,10 +197,14 @@ private func loadCorpus(_ corpus: URL) throws -> [CorpusImage] {
     return images
 }
 
+private func cacheHeader(_ version: String) -> String {
+    "# libwebp \(version) \(cacheFormat)"
+}
+
 private func loadCache(_ cache: URL, version: String) -> [String: EncodingResult] {
     guard let text = try? String(contentsOf: cache, encoding: .utf8) else { return [:] }
     var lines = text.split(separator: "\n")
-    guard lines.first == "# libwebp \(version)" else { return [:] }
+    guard lines.first.map(String.init) == cacheHeader(version) else { return [:] }
     lines.removeFirst()
 
     var results: [String: EncodingResult] = [:]
@@ -113,9 +222,10 @@ private func loadCache(_ cache: URL, version: String) -> [String: EncodingResult
     return results
 }
 
+/// Saves libwebp's results. This package's results are measured again on every run.
 private func saveCache(_ results: [String: EncodingResult], version: String, to cache: URL) throws {
-    var lines = ["# libwebp \(version)"]
-    for (key, result) in results.sorted(by: { $0.key < $1.key }) {
+    var lines = [cacheHeader(version)]
+    for (key, result) in results.sorted(by: { $0.key < $1.key }) where key.contains("\tlibwebp-") {
         lines.append("\(key)\t\(result.bytes)\t\(result.milliseconds)\t\(result.memoryGrowth)")
     }
     try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: cache)
@@ -127,37 +237,37 @@ private func megapixels(_ images: [CorpusImage]) -> String {
 
 /// Prints the size, speed and memory tables, one row per category and one for the whole corpus.
 private func printReport(images: [CorpusImage], results: [String: EncodingResult]) throws {
-    // One measurement per image and level, in the order of `libwebpLevels`.
+    // One measurement per image and column, in the order of `columns`.
     var measurements: [String: [EncodingResult]] = [:]
     for image in images {
-        measurements[image.key] = try libwebpLevels.map { level in
-            guard let result = results[cacheKey(image, level)] else {
-                throw ToolFailure(description: "No measurement of \(image.key) at -z \(level)")
+        measurements[image.key] = try columns.map { column in
+            guard let result = results[key(image, column.key)] else {
+                throw ToolFailure(description: "No measurement of \(image.key) for \(column.key)")
             }
             return result
         }
     }
 
     let groups = Dictionary(grouping: images, by: \.category).sorted { $0.key < $1.key } + [("all", images)]
-    let header = "| Category | Images | Mpx | " + libwebpLevels.map { "`-z \($0)`" }.joined(separator: " | ") + " |"
-    let rule = "|---|---:|---:|" + String(repeating: "---:|", count: libwebpLevels.count)
-    let referenceIndex = libwebpLevels.firstIndex(of: referenceLevel) ?? 0
+    let header = "| Category | Images | Mpx | " + columns.map(\.title).joined(separator: " | ") + " |"
+    let rule = "|---|---:|---:|" + String(repeating: "---:|", count: columns.count)
+    let referenceIndex = columns.firstIndex { $0.key == referenceKey } ?? 0
 
     func total(_ group: [CorpusImage], _ index: Int, _ value: (EncodingResult) -> Double) -> Double {
-        group.reduce(0) {
-            $0 + value(measurements[$1.key]?[index] ?? EncodingResult(bytes: 0, milliseconds: 0, memoryGrowth: 0))
+        group.reduce(0) { sum, image in
+            sum + (measurements[image.key].map { value($0[index]) } ?? 0)
         }
     }
     func printTable(_ title: String, _ cell: (Int, [CorpusImage]) -> String) {
         print("\(title)\n\n\(header)\n\(rule)")
         for (name, group) in groups {
-            let cells = libwebpLevels.indices.map { cell($0, group) }
+            let cells = columns.indices.map { cell($0, group) }
             print("| \(name) | \(group.count) | \(megapixels(group)) | " + cells.joined(separator: " | ") + " |")
         }
         print()
     }
 
-    printTable("Size, with the share of `-z \(referenceLevel)`:") { index, group in
+    printTable("Size, with the share of `-z 6`:") { index, group in
         let bytes = total(group, index) { Double($0.bytes) }
         let reference = total(group, referenceIndex) { Double($0.bytes) }
         return String(format: "%.0f KB (%.1f%%)", bytes / 1024, bytes / reference * 100)

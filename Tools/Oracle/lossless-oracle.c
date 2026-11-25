@@ -1,14 +1,14 @@
 // Measures libwebp's lossless encoder and checks lossless files with libwebp's decoder, as the
 // reference for the encoder. It is a test oracle and is never part of the package.
 //
-// usage: lossless-oracle -encode <level> <runs> <source.webp> [<output.webp>]
+// usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]
 //        lossless-oracle -verify <source.webp> <candidate.webp>
 //        lossless-oracle -version
 //
-// The source is a lossless WebP file whose pixels are the image to encode, which keeps the
-// corpus small and readable without a PNG decoder.
+// The source of the encode mode is a PAM file with four channels. Reading it needs no decoder,
+// so a decoder's memory cannot hide the encoder's. The other sources are lossless WebP files.
 //
-// The encode mode encodes the source's RGBA pixels with `WebPConfigLosslessPreset(level)`, on one
+// The encode mode encodes the RGBA pixels with `WebPConfigLosslessPreset(level)`, on one
 // thread and with `exact`, so every pixel is kept. It prints the file size in bytes, the
 // shortest encoding time in milliseconds, and the growth of the peak memory during the first
 // encoding in bytes.
@@ -39,6 +39,29 @@ static uint8_t *read_file(const char *path, size_t *size) {
     return bytes;
 }
 
+// Reads the RGBA pixels of a PAM file with a depth of 4.
+static uint8_t *read_pam(const char *path, int *width, int *height) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return NULL;
+    char line[256];
+    int depth = 0;
+    *width = *height = 0;
+    while (fgets(line, sizeof line, file)) {
+        sscanf(line, "WIDTH %d", width);
+        sscanf(line, "HEIGHT %d", height);
+        sscanf(line, "DEPTH %d", &depth);
+        if (strncmp(line, "ENDHDR", 6) == 0) break;
+    }
+    size_t size = (size_t)*width * (size_t)*height * 4;
+    uint8_t *pixels = depth == 4 && size ? malloc(size) : NULL;
+    if (pixels && fread(pixels, 1, size, file) != size) {
+        free(pixels);
+        pixels = NULL;
+    }
+    fclose(file);
+    return pixels;
+}
+
 static uint8_t *decode_rgba(const char *path, int *width, int *height) {
     size_t size;
     uint8_t *bytes = read_file(path, &size);
@@ -67,7 +90,7 @@ static long long peak_memory(void) {
 
 static int encode(int level, int runs, const char *source, const char *output) {
     int width, height;
-    uint8_t *pixels = decode_rgba(source, &width, &height);
+    uint8_t *pixels = read_pam(source, &width, &height);
     if (!pixels) return 1;
 
     double best = 1e300;
@@ -109,7 +132,7 @@ static int encode(int level, int runs, const char *source, const char *output) {
     }
 
     printf("%zu\t%.3f\t%lld\n", size, best, growth);
-    WebPFree(pixels);
+    free(pixels);
     return 0;
 }
 
@@ -153,7 +176,7 @@ int main(int argc, char **argv) {
         return verify(argv[2], argv[3]);
     }
     fprintf(stderr,
-            "usage: lossless-oracle -encode <level> <runs> <source.webp> [<output.webp>]\n"
+            "usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]\n"
             "       lossless-oracle -verify <source.webp> <candidate.webp>\n"
             "       lossless-oracle -version\n");
     return 2;

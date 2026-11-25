@@ -1,0 +1,79 @@
+import RasterWebP
+import Testing
+
+@Suite("Lossless round trips")
+struct RoundTripTests {
+    static let efforts: [WebPEncodingEffort] = [.fast, .balanced, .best]
+
+    static let images: [(name: String, width: Int, height: Int, pixels: [UInt8])] = [
+        ("1×1", 1, 1, [1, 2, 3, 4]),
+        ("1×9", 1, 9, TestImage.gradient(width: 1, height: 9)),
+        ("9×1", 9, 1, TestImage.gradient(width: 9, height: 1)),
+        ("gradient", 67, 45, TestImage.gradient(width: 67, height: 45)),
+        ("noise", 33, 17, TestImage.noise(width: 33, height: 17, seed: 1)),
+        ("two colors", 40, 30, TestImage.palette(width: 40, height: 30, colorCount: 2, seed: 2)),
+        ("17 colors", 40, 30, TestImage.palette(width: 40, height: 30, colorCount: 17, seed: 3)),
+        ("300 colors", 50, 50, TestImage.palette(width: 50, height: 50, colorCount: 300, seed: 4)),
+        ("solid", 64, 64, TestImage.solid(width: 64, height: 64)),
+    ]
+
+    @Test("Every image decodes to its pixels", arguments: images.indices, efforts.indices)
+    func roundTrip(image index: Int, effort: Int) throws {
+        let image = Self.images[index]
+        var options = WebPEncodingOptions()
+        options.effort = Self.efforts[effort]
+        let file = try WebPEncoder.encodeLossless(
+            image.pixels,
+            width: image.width,
+            height: image.height,
+            options: options
+        )
+
+        let info = try WebPImageInfo(parsing: file)
+        #expect(info.compression == .lossless)
+        #expect(info.width == image.width && info.height == image.height)
+        let decoded = try WebPDecoder.decode(file)
+        #expect(decoded.pixels == image.pixels, "\(image.name)")
+    }
+
+    @Test("Opaque images do not set the alpha hint")
+    func opaqueHint() throws {
+        let pixels = TestImage.solid(width: 8, height: 8)
+        let file = try WebPEncoder.encodeLossless(pixels, width: 8, height: 8)
+        #expect(try !WebPImageInfo(parsing: file).hasAlpha)
+        let transparent = try WebPEncoder.encodeLossless(TestImage.gradient(width: 8, height: 8), width: 8, height: 8)
+        #expect(try WebPImageInfo(parsing: transparent).hasAlpha)
+    }
+
+    @Test("Every input format gives the same file", arguments: [WebPPixelFormat.bgra8, .rgb8, .bgr8])
+    func formats(_ format: WebPPixelFormat) throws {
+        var rgba = TestImage.noise(width: 13, height: 7, seed: 9)
+        if format.bytesPerPixel == 3 {
+            for alpha in stride(from: 3, to: rgba.count, by: 4) { rgba[alpha] = 255 }
+        }
+        var converted: [UInt8] = []
+        for start in stride(from: 0, to: rgba.count, by: 4) {
+            let (red, green, blue, alpha) = (rgba[start], rgba[start + 1], rgba[start + 2], rgba[start + 3])
+            switch format {
+            case .bgra8: converted += [blue, green, red, alpha]
+            case .rgb8: converted += [red, green, blue]
+            default: converted += [blue, green, red]
+            }
+        }
+        let expected = try WebPEncoder.encodeLossless(rgba, width: 13, height: 7)
+        #expect(try WebPEncoder.encodeLossless(converted, width: 13, height: 7, format: format) == expected)
+    }
+
+    @Test("A decoded image encodes to the same pixels")
+    func decodedImage() throws {
+        let pixels = TestImage.gradient(width: 20, height: 10)
+        let image = try WebPDecoder.decode(try WebPEncoder.encodeLossless(pixels, width: 20, height: 10))
+        let again = try WebPDecoder.decode(try WebPEncoder.encodeLossless(image))
+        #expect(again.pixels == pixels)
+
+        var options = WebPDecodingOptions()
+        options.alphaMode = .premultiplied
+        let premultiplied = try WebPDecoder.decode(try WebPEncoder.encodeLossless(image), options: options)
+        #expect(throws: WebPError.self) { try WebPEncoder.encodeLossless(premultiplied) }
+    }
+}
