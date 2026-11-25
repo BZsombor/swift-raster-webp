@@ -12,6 +12,7 @@ let usage = """
            webp-tools animation-speed <file>...
            webp-tools differential <iterations> [seed]
            webp-tools animation-differential <iterations> [seed]
+           webp-tools encoder-compare <corpus-directory> <cache-file>
     """
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -50,6 +51,11 @@ do {
         }
         let seed = arguments.count == 3 ? UInt64(arguments[2]) : nil
         try runAnimationDifferentialTest(iterations: iterations, seed: seed ?? 1)
+    case ("encoder-compare", 3):
+        try compareEncoders(
+            corpus: URL(fileURLWithPath: arguments[1]),
+            cache: URL(fileURLWithPath: arguments[2])
+        )
     default:
         print(usage)
         exit(2)
