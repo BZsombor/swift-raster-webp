@@ -67,6 +67,13 @@ swift run -c release --package-path Tools webp-tools speed image.webp
 swift run -c release --package-path Tools webp-tools animation-speed animation.webp
 ```
 
+The encoder is measured on a corpus of 147 icons, screenshots, photos and textures, mostly from the [QOI benchmark suite](https://qoiformat.org/benchmark/). The script downloads the 1.1 GB archive once, keeps only the chosen images with their license files in `.corpus/encoder/`, and deletes the archive. Then compare with libwebp's lossless encoder at its `cwebp -z` levels. The comparison compiles `Tools/Oracle/lossless-oracle.c`, so it needs the libwebp development files, and it keeps libwebp's results in the cache file between runs:
+
+```bash
+./Scripts/fetch-encoder-corpus.sh
+swift run -c release --package-path Tools webp-tools encoder-compare .corpus/encoder .corpus/encoder-results.tsv
+```
+
 Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8` and `animation`:
 
 ```bash

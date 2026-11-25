@@ -1,22 +1,5 @@
 import Foundation
 
-/// Compiles `Tools/Oracle/anim-oracle.c` against the installed libwebp and returns the program.
-func buildAnimationOracle(in work: URL) throws -> URL {
-    let flags = try runTool("pkg-config", ["--cflags", "--libs", "libwebpdemux"])
-    guard flags.succeeded else {
-        throw ToolFailure(description: "pkg-config cannot find libwebpdemux: \(flags.output)")
-    }
-    let source = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .appendingPathComponent("Oracle/anim-oracle.c")
-    let program = work.appendingPathComponent("anim-oracle")
-    let arguments = flags.output.split(whereSeparator: \.isWhitespace).map(String.init)
-    try requireTool("clang", ["-O2", "-o", program.path, source.path] + arguments)
-    return program
-}
-
 /// One frame as `WebPAnimDecoder` renders it.
 struct OracleFrame {
     /// The time at which the frame ends, in milliseconds.
