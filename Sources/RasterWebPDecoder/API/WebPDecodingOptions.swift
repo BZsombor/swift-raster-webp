@@ -1,48 +1,3 @@
-/// The memory layout of decoded pixels.
-public struct WebPPixelFormat: Hashable, Sendable {
-    enum Layout: Hashable, Sendable {
-        case rgba
-        case bgra
-        case rgb
-        case bgr
-    }
-
-    let layout: Layout
-
-    private init(_ layout: Layout) {
-        self.layout = layout
-    }
-
-    /// Four bytes per pixel, in red, green, blue, alpha order.
-    public static var rgba8: WebPPixelFormat { WebPPixelFormat(.rgba) }
-
-    /// Four bytes per pixel, in blue, green, red, alpha order.
-    public static var bgra8: WebPPixelFormat { WebPPixelFormat(.bgra) }
-
-    /// Three bytes per pixel, in red, green, blue order, without alpha.
-    public static var rgb8: WebPPixelFormat { WebPPixelFormat(.rgb) }
-
-    /// Three bytes per pixel, in blue, green, red order, without alpha.
-    public static var bgr8: WebPPixelFormat { WebPPixelFormat(.bgr) }
-
-    /// The number of bytes that each pixel occupies.
-    public var bytesPerPixel: Int {
-        switch layout {
-        case .rgba, .bgra: 4
-        case .rgb, .bgr: 3
-        }
-    }
-}
-
-/// How decoded color channels relate to the alpha channel.
-public enum WebPAlphaMode: Hashable, Sendable {
-    /// Color channels are independent of the alpha channel.
-    case straight
-
-    /// Color channels are multiplied by the alpha channel.
-    case premultiplied
-}
-
 /// The resources that a decoding operation may use.
 public struct WebPDecodingLimits: Hashable, Sendable {
     /// The largest number of pixels that an image may have.
@@ -100,25 +55,4 @@ public struct WebPDecodingOptions: Hashable, Sendable {
         self.alphaMode = alphaMode
         self.limits = limits
     }
-}
-
-/// A decoded WebP image.
-public struct WebPImage: Hashable, Sendable {
-    /// The width of the image in pixels.
-    public let width: Int
-
-    /// The height of the image in pixels.
-    public let height: Int
-
-    /// The memory layout of ``pixels``.
-    public let pixelFormat: WebPPixelFormat
-
-    /// How the color channels of ``pixels`` relate to the alpha channel.
-    public let alphaMode: WebPAlphaMode
-
-    /// The number of bytes in each row of ``pixels``.
-    public let bytesPerRow: Int
-
-    /// The pixels of the image in scan-line order.
-    public let pixels: [UInt8]
 }

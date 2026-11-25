@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- `WebPPixelFormat`, `WebPAlphaMode` and `WebPImage` moved from `RasterWebPDecoder` to `RasterWebPCore`, because the encoder uses them too. `RasterWebPDecoder` re-exports `RasterWebPCore`, so code that imports either module keeps compiling.
+
 ## [0.4.0] - 2026-11-25
 
 ### Added

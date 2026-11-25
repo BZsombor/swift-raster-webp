@@ -1,0 +1,23 @@
+// `Array.span` needs macOS 26, so spans come from the array's buffer pointer on older systems.
+// Swift 6.3 requires the `unsafe` markers below, while Swift 6.4 reports them as unnecessary.
+// The decoder module has the same helpers: they wrap its hot loops, which stay in one module
+// (ADR 0001).
+
+extension Array where Element: BitwiseCopyable {
+    /// Calls a closure with a mutable span over the array's elements.
+    @inline(always)
+    mutating func withMutableElementSpan<Result, Failure: Error>(
+        _ body: (inout MutableSpan<Element>) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
+        let call: (inout UnsafeMutableBufferPointer<Element>) throws(Failure) -> Result = {
+            buffer throws(Failure) in
+            var span = unsafe buffer.mutableSpan
+            return try body(&span)
+        }
+        #if compiler(>=6.4)
+            return try withUnsafeMutableBufferPointer(call)
+        #else
+            return try unsafe withUnsafeMutableBufferPointer(call)
+        #endif
+    }
+}

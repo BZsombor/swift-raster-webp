@@ -1,0 +1,124 @@
+internal import RasterWebPCore
+
+/// The pixels of an image to encode, as 32-bit values in scan-line order: alpha in the top byte,
+/// then red, green and blue, as VP8L stores them (RFC 9649, section 3.1).
+///
+/// This is the encoder's one working copy of the image. The transforms change it in place.
+struct ARGBImage: ~Copyable {
+    /// The largest width and height that every WebP decoder accepts.
+    ///
+    /// VP8L could store 16384, but libwebp's encoder and decoder stop at 16383.
+    static var maximumDimension: Int { 16383 }
+
+    let width: Int
+    let height: Int
+    var pixels: [UInt32]
+
+    /// Whether any pixel is not fully opaque.
+    let hasAlpha: Bool
+
+    /// Copies the caller's pixels after checking that they form a valid image.
+    init(
+        _ source: Span<UInt8>,
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        format: WebPPixelFormat
+    ) throws(WebPError) {
+        try Self.validate(source.count, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
+        self.width = width
+        self.height = height
+
+        var pixels = [UInt32](repeating: 0, count: width &* height)
+        var opaque: UInt32 = 0xFF
+        pixels.withMutableElementSpan { output in
+            var row = 0
+            while row < height {
+                let input = row &* bytesPerRow
+                let start = row &* width
+                switch format.layout {
+                case .rgba: opaque &= Self.convert(source, input, &output, start, width, red: 0, blue: 2, alpha: 3)
+                case .bgra: opaque &= Self.convert(source, input, &output, start, width, red: 2, blue: 0, alpha: 3)
+                case .rgb: Self.convert(source, input, &output, start, width, red: 0, blue: 2)
+                case .bgr: Self.convert(source, input, &output, start, width, red: 2, blue: 0)
+                }
+                row &+= 1
+            }
+        }
+        self.pixels = pixels
+        hasAlpha = opaque != 0xFF
+    }
+
+    /// Checks the size and the memory layout of an image, with 64-bit arithmetic that cannot
+    /// overflow for any input.
+    private static func validate(
+        _ byteCount: Int,
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        format: WebPPixelFormat
+    ) throws(WebPError) {
+        guard (1...maximumDimension).contains(width), (1...maximumDimension).contains(height) else {
+            throw WebPError(.invalidImageSize)
+        }
+        let rowByteCount = width &* format.bytesPerPixel
+        guard bytesPerRow >= rowByteCount else {
+            throw WebPError(.invalidInputBytesPerRow)
+        }
+        let (rows, overflow) = (height &- 1).multipliedReportingOverflow(by: bytesPerRow)
+        guard !overflow, rows <= byteCount, rowByteCount <= byteCount &- rows else {
+            throw WebPError(.pixelBufferTooSmall)
+        }
+    }
+
+    /// Converts one row of four-byte pixels and returns the bitwise AND of their alpha values.
+    @inline(always)
+    private static func convert(
+        _ source: Span<UInt8>,
+        _ input: Int,
+        _ output: inout MutableSpan<UInt32>,
+        _ start: Int,
+        _ width: Int,
+        red: Int,
+        blue: Int,
+        alpha: Int
+    ) -> UInt32 {
+        var opaque: UInt32 = 0xFF
+        var byte = input
+        var index = start
+        let end = start &+ width
+        while index < end {
+            let value = UInt32(source[byte &+ alpha])
+            opaque &= value
+            output[index] =
+                value &<< 24 | UInt32(source[byte &+ red]) &<< 16 | UInt32(source[byte &+ 1]) &<< 8
+                | UInt32(source[byte &+ blue])
+            byte &+= 4
+            index &+= 1
+        }
+        return opaque
+    }
+
+    /// Converts one row of three-byte pixels, which are opaque.
+    @inline(always)
+    private static func convert(
+        _ source: Span<UInt8>,
+        _ input: Int,
+        _ output: inout MutableSpan<UInt32>,
+        _ start: Int,
+        _ width: Int,
+        red: Int,
+        blue: Int
+    ) {
+        var byte = input
+        var index = start
+        let end = start &+ width
+        while index < end {
+            output[index] =
+                0xFF00_0000 | UInt32(source[byte &+ red]) &<< 16 | UInt32(source[byte &+ 1]) &<< 8
+                | UInt32(source[byte &+ blue])
+            byte &+= 3
+            index &+= 1
+        }
+    }
+}

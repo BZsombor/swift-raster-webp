@@ -20,7 +20,6 @@ struct MemoryBudget {
 
 /// Decodes a VP8L bitstream, as described in RFC 9649, section 3.
 struct LosslessDecoder {
-    private static let codeLengthCodeOrder = [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     private static var codeLengthCodeCount: Int { 19 }
     private static var literalAlphabetSize: Int { 256 }
     private static var distanceAlphabetSize: Int { 40 }
@@ -359,7 +358,7 @@ struct LosslessDecoder {
         for symbol in 0..<Self.codeLengthCodeCount {
             codeLengthCodeLengths[symbol] = 0
         }
-        let order = Self.codeLengthCodeOrder
+        let order = LosslessTables.codeLengthCodeOrder
         let codeCount = Int(reader.read(4, input)) + 4
         for index in 0..<codeCount {
             codeLengthCodeLengths[order[index]] = UInt8(reader.read(3, input))

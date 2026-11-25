@@ -47,6 +47,12 @@ Parsing treats every input as untrusted. Invalid data produces a ``WebPError``, 
 
 - ``WebPMetadata``
 
+### Working with pixels
+
+- ``WebPImage``
+- ``WebPPixelFormat``
+- ``WebPAlphaMode``
+
 ### Handling failures
 
 - ``WebPError``

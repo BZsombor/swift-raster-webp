@@ -1,4 +1,4 @@
-/// An error produced while reading WebP data.
+/// An error produced while reading or writing WebP data.
 ///
 /// Inspect ``kind`` to react to a category of failure. New kinds and more specific
 /// descriptions can be added without breaking source compatibility.
@@ -31,6 +31,9 @@ public struct WebPError: Error, Hashable, Sendable {
 
         /// The output buffer or its layout cannot hold the decoded image.
         public static var invalidOutputBuffer: Kind { Kind(rawValue: 6) }
+
+        /// The pixels to encode, or their size or layout, cannot form a WebP image.
+        public static var invalidImage: Kind { Kind(rawValue: 7) }
     }
 
     package let detail: Detail
@@ -104,6 +107,10 @@ extension WebPError {
         case outputBufferTooSmall
         case invalidBytesPerRow
 
+        case invalidImageSize
+        case pixelBufferTooSmall
+        case invalidInputBytesPerRow
+
         var kind: Kind {
             switch self {
             case .notWebP:
@@ -127,6 +134,8 @@ extension WebPError {
                 .limitExceeded
             case .outputBufferTooSmall, .invalidBytesPerRow:
                 .invalidOutputBuffer
+            case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow:
+                .invalidImage
             }
         }
 
@@ -176,6 +185,9 @@ extension WebPError {
             case .animationPixelLimitExceeded: "The animation's frames have more pixels than the configured limit."
             case .outputBufferTooSmall: "The output buffer is too small for the decoded image."
             case .invalidBytesPerRow: "The output row size is too small for the image width."
+            case .invalidImageSize: "The image width or height is zero or larger than 16383 pixels."
+            case .pixelBufferTooSmall: "The pixel buffer is too small for the image size."
+            case .invalidInputBytesPerRow: "The input row size is too small for the image width."
             }
         }
     }
