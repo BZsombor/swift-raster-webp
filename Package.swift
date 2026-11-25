@@ -93,7 +93,7 @@ let package = Package(
         ),
         .testTarget(
             name: "RasterWebPEncoderTests",
-            dependencies: ["RasterWebP", "RasterWebPCore", "RasterWebPEncoder"]
+            dependencies: ["RasterWebP", "RasterWebPCore", "RasterWebPDecoder", "RasterWebPEncoder"]
         ),
         .testTarget(
             name: "ConformanceTests",

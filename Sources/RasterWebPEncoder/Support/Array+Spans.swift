@@ -4,6 +4,21 @@
 // (ADR 0001).
 
 extension Array where Element: BitwiseCopyable {
+    /// Calls a closure with a span over the array's elements.
+    @inline(always)
+    func withElementSpan<Result, Failure: Error>(
+        _ body: (Span<Element>) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
+        let call: (UnsafeBufferPointer<Element>) throws(Failure) -> Result = { buffer throws(Failure) in
+            try unsafe body(buffer.span)
+        }
+        #if compiler(>=6.4)
+            return try withUnsafeBufferPointer(call)
+        #else
+            return try unsafe withUnsafeBufferPointer(call)
+        #endif
+    }
+
     /// Calls a closure with a mutable span over the array's elements.
     @inline(always)
     mutating func withMutableElementSpan<Result, Failure: Error>(

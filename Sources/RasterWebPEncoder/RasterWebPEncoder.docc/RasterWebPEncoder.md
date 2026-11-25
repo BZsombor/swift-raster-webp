@@ -1,0 +1,28 @@
+# ``RasterWebPEncoder``
+
+Encode WebP images in pure Swift, without C dependencies or Foundation.
+
+## Overview
+
+Encode RGBA pixels as a lossless WebP file:
+
+```swift
+import RasterWebP
+
+let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480)
+```
+
+Lossless files decode to exactly the pixels that were encoded, including the color of fully transparent pixels. The same input and options produce the same file on every platform.
+
+The encoder reads `WebPPixelFormat` and `WebPImage` from RasterWebPCore, which this module re-exports, so a decoded image can be encoded again directly.
+
+## Topics
+
+### Encoding
+
+- ``WebPEncoder``
+
+### Configuring the encoder
+
+- ``WebPEncodingOptions``
+- ``WebPEncodingEffort``
