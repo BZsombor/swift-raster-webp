@@ -78,6 +78,50 @@ enum CostModel {
         return max(entropy, floor)
     }
 
+    /// Estimates the size of the symbols of two histograms added together, as `estimatedBits`
+    /// does for one, plus the size of the code's description.
+    static func estimatedCost(_ first: Span<UInt32>, plus second: Span<UInt32>, table: Span<UInt32>) -> UInt64 {
+        var total: UInt64 = 0
+        var sum: UInt64 = 0
+        var usedCount = 0
+        var index = 0
+        while index < first.count {
+            let count = first[index] &+ second[index]
+            if count != 0 {
+                total &+= UInt64(count)
+                sum &+= UInt64(count) &* UInt64(log2(count, table: table))
+                usedCount &+= 1
+            }
+            index &+= 1
+        }
+        let description = descriptionBits(usedCount: usedCount)
+        guard usedCount > 1 else { return description }
+        let totalLog = UInt64(log2(UInt32(truncatingIfNeeded: min(total, UInt64(UInt32.max))), table: table))
+        return max((total &* totalLog).subtractingSaturated(sum), total &<< 16) &+ description
+    }
+
+    /// Estimates the size of a code's description, with 16 fraction bits.
+    ///
+    /// One or two symbols take a short simple code. Otherwise the code length code takes about
+    /// 60 bits, and each used symbol's length about 3 bits; the unused symbols between them
+    /// cost little, because runs of zeros are coded together.
+    static func estimatedDescriptionBits(_ histogram: Span<UInt32>) -> UInt64 {
+        var usedCount = 0
+        var index = 0
+        while index < histogram.count {
+            if histogram[index] != 0 {
+                usedCount &+= 1
+            }
+            index &+= 1
+        }
+        return descriptionBits(usedCount: usedCount)
+    }
+
+    private static func descriptionBits(usedCount: Int) -> UInt64 {
+        let bits = usedCount <= 1 ? 4 : usedCount == 2 ? 20 : 60 &+ 3 &* usedCount
+        return UInt64(bits) &<< 16
+    }
+
     /// The prior counts of the adaptive costs: small signed residuals are likely.
     ///
     /// They act like about 2700 earlier samples, so the first blocks of an image are judged by
