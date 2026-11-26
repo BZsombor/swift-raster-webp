@@ -8,17 +8,63 @@ enum LosslessEncoder {
         case colorIndexing = 3
     }
 
-    /// Encodes the image and returns the complete file. The transforms change the image.
-    static func encode(_ image: inout ARGBImage, options: WebPEncodingOptions) -> [UInt8] {
+    /// Encodes the image and returns the complete file. The transforms change the image;
+    /// `reload` copies the caller's pixels into it again, for an encoder that tries several
+    /// transforms.
+    static func encode(
+        _ image: inout ARGBImage,
+        options: WebPEncodingOptions,
+        reload: (inout ARGBImage) -> Void
+    ) -> [UInt8] {
         let configuration = Configuration(options.effort)
+        var choice: TransformChoice
+        if !configuration.triesTransforms {
+            choice = image.pixels.withElementSpan {
+                Analysis.chooseTransforms($0, width: image.width, height: image.height)
+            }
+        } else {
+            // Each choice is tried with the fastest settings, which rank the choices well
+            // enough for a fraction of the time.
+            let trial = Configuration(.fast)
+            var candidates: [TransformChoice] = [
+                .spatial(subtractsGreen: false, predicts: false), .spatial(subtractsGreen: true, predicts: false),
+                .spatial(subtractsGreen: false, predicts: true), .spatial(subtractsGreen: true, predicts: true),
+            ]
+            if let palette = image.pixels.withElementSpan({ Palette($0) }) {
+                candidates.append(.palette(palette))
+            }
+            choice = candidates[0]
+            var smallest = Int.max
+            for candidate in candidates {
+                var counter = BitWriter(counting: ())
+                write(&image, choice: candidate, configuration: trial, to: &counter)
+                let size = counter.byteCount
+                reload(&image)
+                if size < smallest {
+                    smallest = size
+                    choice = candidate
+                }
+            }
+        }
         var writer = BitWriter(appendingTo: RIFFWriter.losslessHeader)
+        write(&image, choice: choice, configuration: configuration, to: &writer)
+        return RIFFWriter.finishLossless(writer.finish())
+    }
+
+    /// Applies the transforms of `choice` and writes the bitstream.
+    private static func write(
+        _ image: inout ARGBImage,
+        choice: TransformChoice,
+        configuration: Configuration,
+        to writer: inout BitWriter
+    ) {
         writeHeader(image, to: &writer)
 
         let width = image.width
         let height = image.height
         image.pixels.withMutableElementSpan { pixels in
             var codedWidth = width
-            switch Analysis.chooseTransforms(pixels.span, width: width, height: height) {
+            switch choice {
             case .palette(let palette):
                 writeTransform(.colorIndexing, to: &writer)
                 writer.write(UInt32(palette.colors.count &- 1), count: 8)
@@ -92,7 +138,6 @@ enum LosslessEncoder {
                 to: &writer
             )
         }
-        return RIFFWriter.finishLossless(writer.finish())
     }
 
     /// Writes the signature, the size, the alpha hint and the version (RFC 9649, section 3.2).
@@ -126,27 +171,35 @@ extension LosslessEncoder {
         /// How the entropy-coded images are parsed and coded.
         let entropy: EntropyCoder.Settings
 
+        /// Whether every choice of transforms is tried, instead of the one that the analysis
+        /// estimates to be the smallest.
+        let triesTransforms: Bool
+
         init(_ effort: WebPEncodingEffort) {
             // Smaller blocks fit the image better and give smaller files, at some cost in speed.
             switch effort.level {
             case .fast:
                 predictorModes = [11, 1, 2, 12]
-                predictorBits = 5
+                predictorBits = 4
                 colorTransformBits = nil
                 entropy = .init(
                     matches: .init(chainDepth: 8, lazy: false, minimumLength: 4),
                     maximumCacheBits: 10,
-                    groups: nil
+                    groups: nil,
+                    optimalParse: nil
                 )
+                triesTransforms = false
             case .balanced:
                 predictorModes = Array(0...13)
-                predictorBits = 3
+                predictorBits = 2
                 colorTransformBits = 4
                 entropy = .init(
                     matches: .init(chainDepth: 16, lazy: true, minimumLength: 4),
                     maximumCacheBits: 10,
-                    groups: .init(blockBits: 4, maximumGroups: 64, levels: 3, refines: false)
+                    groups: .init(blockBits: 4, maximumGroups: 64, levels: 3, refines: false),
+                    optimalParse: nil
                 )
+                triesTransforms = false
             case .best:
                 predictorModes = Array(0...13)
                 predictorBits = 2
@@ -154,8 +207,10 @@ extension LosslessEncoder {
                 entropy = .init(
                     matches: .init(chainDepth: 16, lazy: true, minimumLength: 6),
                     maximumCacheBits: 10,
-                    groups: .init(blockBits: 3, maximumGroups: 256, levels: 5, refines: true)
+                    groups: .init(blockBits: 3, maximumGroups: 256, levels: 5, refines: true),
+                    optimalParse: .init(iterations: 2, chainDepth: 16, longLength: 256)
                 )
+                triesTransforms = true
             }
         }
     }

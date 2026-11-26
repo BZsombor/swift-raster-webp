@@ -30,6 +30,33 @@ struct ARGBImage: ~Copyable {
         self.height = height
 
         var pixels = [UInt32](repeating: 0, count: width &* height)
+        let opaque = Self.load(
+            source,
+            into: &pixels,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow,
+            format: format
+        )
+        self.pixels = pixels
+        hasAlpha = opaque != 0xFF
+    }
+
+    /// Copies the caller's pixels again, after the transforms have changed them. The source
+    /// must be the one that the image was made from.
+    mutating func reload(_ source: Span<UInt8>, bytesPerRow: Int, format: WebPPixelFormat) {
+        _ = Self.load(source, into: &pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
+    }
+
+    /// Converts the caller's pixels and returns the bitwise AND of their alpha values.
+    private static func load(
+        _ source: Span<UInt8>,
+        into pixels: inout [UInt32],
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        format: WebPPixelFormat
+    ) -> UInt32 {
         var opaque: UInt32 = 0xFF
         pixels.withMutableElementSpan { output in
             var row = 0
@@ -45,8 +72,7 @@ struct ARGBImage: ~Copyable {
                 row &+= 1
             }
         }
-        self.pixels = pixels
-        hasAlpha = opaque != 0xFF
+        return opaque
     }
 
     /// Checks the size and the memory layout of an image, with 64-bit arithmetic that cannot

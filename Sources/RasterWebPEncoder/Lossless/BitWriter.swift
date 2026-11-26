@@ -7,9 +7,33 @@ struct BitWriter: ~Copyable {
     private var accumulator: UInt64 = 0
     private var bitCount = 0
 
+    /// Whether the bytes are only counted, not kept.
+    private let counts: Bool
+    private var countedBytes = 0
+
     /// Creates a writer that appends to `bytes`.
     init(appendingTo bytes: consuming [UInt8]) {
         self.bytes = bytes
+        counts = false
+    }
+
+    /// Creates a writer that only counts the bytes it would write, to measure a choice without
+    /// the memory of its output.
+    init(counting: Void) {
+        bytes = []
+        counts = true
+    }
+
+    /// Makes room for `bitCount` more bits and a few bytes more, so that the bytes of a large
+    /// image are written without growing the buffer step by step.
+    mutating func reserve(bits bitCount: Int) {
+        guard !counts else { return }
+        bytes.reserveCapacity(bytes.count &+ (bitCount &+ 7) &>> 3 &+ 16)
+    }
+
+    /// The number of bytes written so far, the last partial byte included.
+    var byteCount: Int {
+        (counts ? countedBytes : bytes.count) &+ (bitCount &+ 7) &>> 3
     }
 
     /// Writes the low `count` bits of `value`, which must be zero above them.
@@ -18,6 +42,12 @@ struct BitWriter: ~Copyable {
         accumulator |= UInt64(value) &<< UInt64(truncatingIfNeeded: bitCount)
         bitCount &+= count
         if bitCount >= 32 {
+            if counts {
+                countedBytes &+= 4
+                accumulator &>>= 32
+                bitCount &-= 32
+                return
+            }
             let word = UInt32(truncatingIfNeeded: accumulator)
             bytes.append(UInt8(truncatingIfNeeded: word))
             bytes.append(UInt8(truncatingIfNeeded: word &>> 8))

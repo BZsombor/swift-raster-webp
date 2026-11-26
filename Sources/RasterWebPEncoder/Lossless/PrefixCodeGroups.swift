@@ -365,6 +365,18 @@ extension EntropyCoder {
             values[greenCount &+ 512 &+ Int(truncatingIfNeeded: pixel &>> 24)]
         }
 
+        /// The cost of a length prefix symbol under the first group's codes.
+        @inline(always)
+        func lengthPrefix(_ symbol: Int, _ values: Span<UInt32>) -> UInt32 {
+            values[literalCount &+ symbol]
+        }
+
+        /// The cost of a distance prefix symbol under the first group's codes.
+        @inline(always)
+        func distancePrefix(_ symbol: Int, _ values: Span<UInt32>) -> UInt32 {
+            values[greenCount &+ 768 &+ symbol]
+        }
+
         /// The cost of a symbol under one group's codes, without the extra bits of copies, which
         /// are the same for every group.
         @inline(always)
