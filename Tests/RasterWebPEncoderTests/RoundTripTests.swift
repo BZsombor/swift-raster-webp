@@ -15,6 +15,11 @@ struct RoundTripTests {
         ("17 colors", 40, 30, TestImage.palette(width: 40, height: 30, colorCount: 17, seed: 3)),
         ("300 colors", 50, 50, TestImage.palette(width: 50, height: 50, colorCount: 300, seed: 4)),
         ("solid", 64, 64, TestImage.solid(width: 64, height: 64)),
+        ("smooth", 97, 81, TestImage.smooth(width: 97, height: 81, seed: 5)),
+        ("three colors", 41, 9, TestImage.palette(width: 41, height: 9, colorCount: 3, seed: 6)),
+        ("five colors", 43, 7, TestImage.palette(width: 43, height: 7, colorCount: 5, seed: 7)),
+        ("16 colors", 45, 11, TestImage.palette(width: 45, height: 11, colorCount: 16, seed: 8)),
+        ("256 colors", 70, 70, TestImage.palette(width: 70, height: 70, colorCount: 256, seed: 9)),
     ]
 
     @Test("Every image decodes to its pixels", arguments: images.indices, efforts.indices)
