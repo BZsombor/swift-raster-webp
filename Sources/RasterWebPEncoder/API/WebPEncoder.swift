@@ -22,8 +22,8 @@ public enum WebPEncoder {
         format: WebPPixelFormat,
         options: WebPEncodingOptions = WebPEncodingOptions()
     ) throws(WebPError) -> [UInt8] {
-        let image = try ARGBImage(pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
-        return LosslessEncoder.encode(image, options: options)
+        var image = try ARGBImage(pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
+        return LosslessEncoder.encode(&image, options: options)
     }
 
     /// Encodes tightly packed pixels as a lossless WebP file.

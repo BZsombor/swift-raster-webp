@@ -48,6 +48,21 @@ enum TestImage {
         return (0..<width * height).flatMap { _ in colors[generator.next(below: colorCount)] }
     }
 
+    /// A smooth image whose red and blue follow green, with a little noise, like a photo.
+    static func smooth(width: Int, height: Int, seed: UInt64) -> [UInt8] {
+        var generator = SplitMix64(state: seed)
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let green = (x * 2 + y * 3 + generator.next(below: 3)) % 256
+                let red = (green * 3 / 2 + generator.next(below: 4)) % 256
+                let blue = (green / 2 + red / 4 + generator.next(below: 3)) % 256
+                pixels += [UInt8(red), UInt8(green), UInt8(blue), 255]
+            }
+        }
+        return pixels
+    }
+
     /// One color everywhere.
     static func solid(width: Int, height: Int) -> [UInt8] {
         Array(repeating: [12, 34, 56, 255], count: width * height).flatMap { $0 }
