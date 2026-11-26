@@ -81,6 +81,23 @@ enum TestImage {
         return pixels
     }
 
+    /// Noise in red and blue above noise in green, so that the two halves are coded best with
+    /// prefix codes of their own.
+    static func regions(width: Int, height: Int, seed: UInt64) -> [UInt8] {
+        var generator = SplitMix64(state: seed)
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for _ in 0..<width {
+                if y < height / 2 {
+                    pixels += [generator.byte(), 0, generator.byte(), 255]
+                } else {
+                    pixels += [0, generator.byte(), 0, 255]
+                }
+            }
+        }
+        return pixels
+    }
+
     /// One color everywhere.
     static func solid(width: Int, height: Int) -> [UInt8] {
         Array(repeating: [12, 34, 56, 255], count: width * height).flatMap { $0 }

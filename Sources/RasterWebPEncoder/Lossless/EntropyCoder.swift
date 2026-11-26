@@ -1,9 +1,8 @@
-/// Writes an entropy-coded image: its LZ77 parse, its color cache and one prefix code group
+/// Writes an entropy-coded image: its LZ77 parse, its color cache and its prefix code groups
 /// (RFC 9649, section 3.7).
 enum EntropyCoder {
-    private static var literalCount: Int { 256 }
-    private static var lengthPrefixCount: Int { 24 }
-    private static var distancePrefixCount: Int { 40 }
+    static var literalCount: Int { 256 }
+    static var lengthPrefixCount: Int { 24 }
     private static var cacheHashMultiplier: UInt32 { 0x1E35_A7BD }
 
     /// What the entropy coder does at an effort level.
@@ -12,10 +11,13 @@ enum EntropyCoder {
 
         /// The largest color cache that is considered, as a number of index bits from 0 to 10.
         let maximumCacheBits: Int
+
+        /// How the main image is divided into prefix code groups, or `nil` for one group.
+        let groups: Grouping.Settings?
     }
 
     /// The counts of the five alphabets of one prefix code group.
-    private struct Histograms {
+    struct Histograms {
         var green: [UInt32]
         var red = [UInt32](repeating: 0, count: 256)
         var blue = [UInt32](repeating: 0, count: 256)
@@ -25,10 +27,53 @@ enum EntropyCoder {
         init(cacheBits: Int) {
             green = [UInt32](repeating: 0, count: 256 + 24 + (cacheBits > 0 ? 1 << cacheBits : 0))
         }
+
+        /// Counts a symbol.
+        @inline(always)
+        mutating func add(_ symbol: Symbol) {
+            switch symbol {
+            case .literal(let pixel):
+                green[Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF)] &+= 1
+                red[Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF)] &+= 1
+                blue[Int(truncatingIfNeeded: pixel & 0xFF)] &+= 1
+                alpha[Int(truncatingIfNeeded: pixel &>> 24)] &+= 1
+            case .cacheIndex(let index):
+                green[literalCount &+ lengthPrefixCount &+ index] &+= 1
+            case .copy(let length, let distanceCode):
+                green[literalCount &+ CopyCodes.prefix(length).symbol] &+= 1
+                distance[CopyCodes.prefix(distanceCode).symbol] &+= 1
+            }
+        }
+
+        /// Adds the counts of other histograms with the same cache size.
+        mutating func add(_ other: Histograms) {
+            for index in green.indices { green[index] &+= other.green[index] }
+            for index in 0..<256 {
+                red[index] &+= other.red[index]
+                blue[index] &+= other.blue[index]
+                alpha[index] &+= other.alpha[index]
+            }
+            for index in 0..<40 { distance[index] &+= other.distance[index] }
+        }
+
+        /// The estimated size of the symbols and of the five codes' descriptions, in bits with
+        /// 16 fraction bits.
+        func estimatedCost(table: Span<UInt32>) -> UInt64 {
+            var total: UInt64 = 0
+            for counts in [green, red, blue, alpha, distance] {
+                counts.withElementSpan { counts in
+                    total &+= CostModel.estimatedBits(counts, table: table)
+                    total &+= CostModel.estimatedDescriptionBits(counts)
+                }
+            }
+            return total
+        }
     }
 
-    /// Writes an image of `width`-pixel rows. The main image also says that it has no meta
-    /// prefix codes; the images that hold the data of transforms have none by definition.
+    /// Writes an image of `width`-pixel rows.
+    ///
+    /// The main image may divide its pixels into blocks that each use one of several prefix code
+    /// groups. The images that hold the data of transforms have one group by definition.
     static func write(
         _ pixels: Span<UInt32>,
         width: Int,
@@ -38,55 +83,113 @@ enum EntropyCoder {
     ) {
         let parse = MatchFinder.parse(pixels, width: width, settings: settings.matches)
         let shortCodes = CopyCodes.shortDistanceCodes(width: width)
-        let (cacheBits, histograms) = shortCodes.withElementSpan { shortCodes in
-            chooseCache(pixels, parse, shortCodes: shortCodes, maximumBits: settings.maximumCacheBits)
-        }
-        let green = PrefixCode(counts: histograms.green)
-        let red = PrefixCode(counts: histograms.red)
-        let blue = PrefixCode(counts: histograms.blue)
-        let alpha = PrefixCode(counts: histograms.alpha)
-        let distance = PrefixCode(counts: histograms.distance)
-
-        if cacheBits > 0 {
-            writer.write(1, count: 1)
-            writer.write(UInt32(cacheBits), count: 4)
-        } else {
-            writer.write(0, count: 1)
-        }
-        if isMain {
-            writer.write(0, count: 1)
-        }
-        for code in [green, red, blue, alpha, distance] {
-            code.writeDefinition(to: &writer)
-        }
-
-        var cache = [UInt32](repeating: 0, count: cacheBits > 0 ? 1 << cacheBits : 0)
-        let cacheShift = UInt32(truncatingIfNeeded: 32 &- cacheBits)
-        let firstCacheSymbol = literalCount &+ lengthPrefixCount
         shortCodes.withElementSpan { shortCodes in
+            let (cacheBits, histograms) = chooseCache(
+                pixels,
+                parse,
+                shortCodes: shortCodes,
+                maximumBits: settings.maximumCacheBits
+            )
+            let image = Image(width: width, pixelCount: pixels.count, parse: parse, cacheBits: cacheBits)
+
+            var grouping: Grouping?
+            if isMain, let groupSettings = settings.groups {
+                grouping = Grouping(image, pixels, shortCodes, single: histograms, settings: groupSettings)
+            }
+
+            if cacheBits > 0 {
+                writer.write(1, count: 1)
+                writer.write(UInt32(cacheBits), count: 4)
+            } else {
+                writer.write(0, count: 1)
+            }
+            if isMain {
+                writer.write(grouping == nil ? 0 : 1, count: 1)
+            }
+
+            let groupCodes: [CodeGroup]
+            if let grouping {
+                writer.write(UInt32(grouping.blockBits &- 2), count: 3)
+                let entropyImage = grouping.blockGroups.map { 0xFF00_0000 | $0 &<< 8 }
+                entropyImage.withElementSpan {
+                    write($0, width: grouping.blockColumns, isMain: false, settings: settings, to: &writer)
+                }
+                groupCodes = grouping.histograms.map(CodeGroup.init)
+            } else {
+                groupCodes = [CodeGroup(histograms)]
+            }
+            for group in groupCodes {
+                group.writeDefinitions(to: &writer)
+            }
+
+            let blockBits = grouping?.blockBits ?? 0
+            let blockColumns = grouping?.blockColumns ?? 1
+            let blockGroups = grouping?.blockGroups ?? [0]
+            blockGroups.withElementSpan { blockGroups in
+                image.forEachSymbol(pixels, shortCodes) { position, symbol in
+                    var group = 0
+                    if blockBits > 0 {
+                        let row = position / width
+                        let column = position &- row &* width
+                        group = Int(
+                            truncatingIfNeeded: blockGroups[
+                                (row &>> blockBits) &* blockColumns &+ (column &>> blockBits)
+                            ]
+                        )
+                    }
+                    groupCodes[group].write(symbol, to: &writer)
+                }
+            }
+        }
+    }
+
+    /// One symbol of an entropy-coded image.
+    enum Symbol {
+        /// A pixel coded by its four channels.
+        case literal(UInt32)
+        /// A pixel found in the color cache.
+        case cacheIndex(Int)
+        /// A copy, with its length and its distance code.
+        case copy(length: Int, distanceCode: Int)
+    }
+
+    /// The parse and the color cache of an image, which give the symbols that code its pixels.
+    struct Image {
+        let width: Int
+        let pixelCount: Int
+        let parse: Parse
+        let cacheBits: Int
+
+        /// Calls `body` with every symbol and the position of its first pixel, simulating the
+        /// color cache as decoders fill it. `pixels` are the image's pixels, and `shortCodes`
+        /// the short distance codes for its width.
+        @inline(always)
+        func forEachSymbol(
+            _ pixels: Span<UInt32>,
+            _ shortCodes: Span<UInt8>,
+            _ body: (_ position: Int, _ symbol: Symbol) -> Void
+        ) {
+            var cache = [UInt32](repeating: 0, count: cacheBits > 0 ? 1 << cacheBits : 0)
+            let cacheShift = UInt32(truncatingIfNeeded: 32 &- cacheBits)
+            let usesCache = cacheBits > 0
             cache.withMutableElementSpan { cache in
                 parse.forEach(pixelCount: pixels.count) { position in
                     let pixel = pixels[position]
-                    if cacheBits > 0 {
+                    if usesCache {
                         let slot = Int(truncatingIfNeeded: (pixel &* cacheHashMultiplier) &>> cacheShift)
                         if cache[slot] == pixel {
-                            green.write(firstCacheSymbol &+ slot, to: &writer)
+                            body(position, .cacheIndex(slot))
                             return
                         }
                         cache[slot] = pixel
                     }
-                    green.write(Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF), to: &writer)
-                    red.write(Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF), to: &writer)
-                    blue.write(Int(truncatingIfNeeded: pixel & 0xFF), to: &writer)
-                    alpha.write(Int(truncatingIfNeeded: pixel &>> 24), to: &writer)
-                } copy: { position, length, pixelDistance in
-                    let lengthCode = CopyCodes.prefix(length)
-                    green.write(literalCount &+ lengthCode.symbol, to: &writer)
-                    writer.write(lengthCode.extraBits, count: lengthCode.extraBitCount)
-                    let distanceCode = CopyCodes.prefix(CopyCodes.distanceCode(pixelDistance, shortCodes: shortCodes))
-                    distance.write(distanceCode.symbol, to: &writer)
-                    writer.write(distanceCode.extraBits, count: distanceCode.extraBitCount)
-                    if cacheBits > 0 {
+                    body(position, .literal(pixel))
+                } copy: { position, length, distance in
+                    body(
+                        position,
+                        .copy(length: length, distanceCode: CopyCodes.distanceCode(distance, shortCodes: shortCodes))
+                    )
+                    if usesCache {
                         var index = position
                         while index < position &+ length {
                             let pixel = pixels[index]
@@ -95,6 +198,49 @@ enum EntropyCoder {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// The five prefix codes of one group.
+    struct CodeGroup {
+        let green: PrefixCode
+        let red: PrefixCode
+        let blue: PrefixCode
+        let alpha: PrefixCode
+        let distance: PrefixCode
+
+        init(_ histograms: Histograms) {
+            green = PrefixCode(counts: histograms.green)
+            red = PrefixCode(counts: histograms.red)
+            blue = PrefixCode(counts: histograms.blue)
+            alpha = PrefixCode(counts: histograms.alpha)
+            distance = PrefixCode(counts: histograms.distance)
+        }
+
+        func writeDefinitions(to writer: inout BitWriter) {
+            for code in [green, red, blue, alpha, distance] {
+                code.writeDefinition(to: &writer)
+            }
+        }
+
+        @inline(always)
+        func write(_ symbol: Symbol, to writer: inout BitWriter) {
+            switch symbol {
+            case .literal(let pixel):
+                green.write(Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF), to: &writer)
+                red.write(Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF), to: &writer)
+                blue.write(Int(truncatingIfNeeded: pixel & 0xFF), to: &writer)
+                alpha.write(Int(truncatingIfNeeded: pixel &>> 24), to: &writer)
+            case .cacheIndex(let index):
+                green.write(literalCount &+ lengthPrefixCount &+ index, to: &writer)
+            case .copy(let length, let distanceCode):
+                let lengthPrefix = CopyCodes.prefix(length)
+                green.write(literalCount &+ lengthPrefix.symbol, to: &writer)
+                writer.write(lengthPrefix.extraBits, count: lengthPrefix.extraBitCount)
+                let distancePrefix = CopyCodes.prefix(distanceCode)
+                distance.write(distancePrefix.symbol, to: &writer)
+                writer.write(distancePrefix.extraBits, count: distancePrefix.extraBitCount)
             }
         }
     }

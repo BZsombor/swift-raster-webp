@@ -133,17 +133,29 @@ extension LosslessEncoder {
                 predictorModes = [11, 1, 2, 12]
                 predictorBits = 5
                 colorTransformBits = nil
-                entropy = .init(matches: .init(chainDepth: 8, lazy: false, minimumLength: 4), maximumCacheBits: 10)
+                entropy = .init(
+                    matches: .init(chainDepth: 8, lazy: false, minimumLength: 4),
+                    maximumCacheBits: 10,
+                    groups: nil
+                )
             case .balanced:
                 predictorModes = Array(0...13)
                 predictorBits = 3
                 colorTransformBits = 4
-                entropy = .init(matches: .init(chainDepth: 16, lazy: true, minimumLength: 4), maximumCacheBits: 10)
+                entropy = .init(
+                    matches: .init(chainDepth: 16, lazy: true, minimumLength: 4),
+                    maximumCacheBits: 10,
+                    groups: .init(blockBits: 4, maximumGroups: 64, levels: 3, refines: false)
+                )
             case .best:
                 predictorModes = Array(0...13)
                 predictorBits = 2
                 colorTransformBits = 4
-                entropy = .init(matches: .init(chainDepth: 16, lazy: true, minimumLength: 6), maximumCacheBits: 10)
+                entropy = .init(
+                    matches: .init(chainDepth: 16, lazy: true, minimumLength: 6),
+                    maximumCacheBits: 10,
+                    groups: .init(blockBits: 3, maximumGroups: 256, levels: 5, refines: true)
+                )
             }
         }
     }
