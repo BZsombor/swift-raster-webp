@@ -53,23 +53,48 @@ struct RoundTripTests {
         #expect(try WebPImageInfo(parsing: transparent).hasAlpha)
     }
 
-    @Test("Every input format gives the same file", arguments: [WebPPixelFormat.bgra8, .rgb8, .bgr8])
-    func formats(_ format: WebPPixelFormat) throws {
-        var rgba = TestImage.noise(width: 13, height: 7, seed: 9)
+    @Test(
+        "Every input format and padded rows give the same file",
+        arguments: [WebPPixelFormat.rgba8, .bgra8, .rgb8, .bgr8],
+        efforts.indices
+    )
+    func formats(_ format: WebPPixelFormat, effort: Int) throws {
+        var options = WebPEncodingOptions()
+        options.effort = Self.efforts[effort]
+        let width = 13
+        let height = 7
+        var rgba = TestImage.noise(width: width, height: height, seed: 9)
         if format.bytesPerPixel == 3 {
             for alpha in stride(from: 3, to: rgba.count, by: 4) { rgba[alpha] = 255 }
         }
-        var converted: [UInt8] = []
-        for start in stride(from: 0, to: rgba.count, by: 4) {
-            let (red, green, blue, alpha) = (rgba[start], rgba[start + 1], rgba[start + 2], rgba[start + 3])
-            switch format {
-            case .bgra8: converted += [blue, green, red, alpha]
-            case .rgb8: converted += [red, green, blue]
-            default: converted += [blue, green, red]
+        // Each row is followed by five bytes that are not part of the image.
+        var padded: [UInt8] = []
+        for row in 0..<height {
+            for column in 0..<width {
+                let start = (row * width + column) * 4
+                let (red, green, blue, alpha) = (rgba[start], rgba[start + 1], rgba[start + 2], rgba[start + 3])
+                switch format {
+                case .rgba8: padded += [red, green, blue, alpha]
+                case .bgra8: padded += [blue, green, red, alpha]
+                case .rgb8: padded += [red, green, blue]
+                default: padded += [blue, green, red]
+                }
             }
+            padded += [7, 7, 7, 7, 7]
         }
-        let expected = try WebPEncoder.encodeLossless(rgba, width: 13, height: 7)
-        #expect(try WebPEncoder.encodeLossless(converted, width: 13, height: 7, format: format) == expected)
+        let expected = try WebPEncoder.encodeLossless(rgba, width: width, height: height, options: options)
+        let file = try padded.withUnsafeBufferPointer { buffer in
+            try unsafe WebPEncoder.encodeLossless(
+                buffer.span,
+                width: width,
+                height: height,
+                bytesPerRow: width * format.bytesPerPixel + 5,
+                format: format,
+                options: options
+            )
+        }
+        #expect(file == expected)
+        #expect(try WebPDecoder.decode(file).pixels == rgba)
     }
 
     @Test("A decoded image encodes to the same pixels")

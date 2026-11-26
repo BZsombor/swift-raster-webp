@@ -3,7 +3,7 @@
 enum EntropyCoder {
     static var literalCount: Int { 256 }
     static var lengthPrefixCount: Int { 24 }
-    private static var cacheHashMultiplier: UInt32 { 0x1E35_A7BD }
+    static var cacheHashMultiplier: UInt32 { 0x1E35_A7BD }
 
     /// What the entropy coder does at an effort level.
     struct Settings {
@@ -14,6 +14,10 @@ enum EntropyCoder {
 
         /// How the main image is divided into prefix code groups, or `nil` for one group.
         let groups: Grouping.Settings?
+
+        /// How the main image is parsed again at the smallest estimated cost, or `nil` to keep
+        /// the parse of `matches`.
+        let optimalParse: MatchFinder.OptimalSettings?
     }
 
     /// The counts of the five alphabets of one prefix code group.
@@ -81,15 +85,34 @@ enum EntropyCoder {
         settings: Settings,
         to writer: inout BitWriter
     ) {
-        let parse = MatchFinder.parse(pixels, width: width, settings: settings.matches)
+        var parse = MatchFinder.parse(pixels, width: width, settings: settings.matches)
         let shortCodes = CopyCodes.shortDistanceCodes(width: width)
         shortCodes.withElementSpan { shortCodes in
-            let (cacheBits, histograms) = chooseCache(
+            var (cacheBits, histograms) = chooseCache(
                 pixels,
                 parse,
                 shortCodes: shortCodes,
                 maximumBits: settings.maximumCacheBits
             )
+            if isMain, let optimal = settings.optimalParse {
+                for _ in 0..<optimal.iterations {
+                    let costs = CostModel.log2Table.withElementSpan { CostTables([histograms], table: $0) }
+                    parse = MatchFinder.optimalParse(
+                        pixels,
+                        width: width,
+                        cacheBits: cacheBits,
+                        costs: costs,
+                        shortCodes: shortCodes,
+                        settings: optimal
+                    )
+                    (cacheBits, histograms) = chooseCache(
+                        pixels,
+                        parse,
+                        shortCodes: shortCodes,
+                        maximumBits: settings.maximumCacheBits
+                    )
+                }
+            }
             let image = Image(width: width, pixelCount: pixels.count, parse: parse, cacheBits: cacheBits)
 
             var grouping: Grouping?
@@ -120,6 +143,14 @@ enum EntropyCoder {
             }
             for group in groupCodes {
                 group.writeDefinitions(to: &writer)
+            }
+
+            if isMain {
+                var bits = 0
+                for (group, histograms) in zip(groupCodes, grouping?.histograms ?? [histograms]) {
+                    bits &+= group.bitCount(histograms)
+                }
+                writer.reserve(bits: bits)
             }
 
             let blockBits = grouping?.blockBits ?? 0
@@ -222,6 +253,28 @@ enum EntropyCoder {
             for code in [green, red, blue, alpha, distance] {
                 code.writeDefinition(to: &writer)
             }
+        }
+
+        /// The number of bits that the symbols counted in `histograms` take with these codes,
+        /// extra bits included: their number depends only on the prefix symbol.
+        func bitCount(_ histograms: Histograms) -> Int {
+            /// The bits of the symbols in `range`; with `extra`, the range holds prefix symbols.
+            func bits(_ code: PrefixCode, _ counts: [UInt32], _ range: Range<Int>, extra: Bool = false) -> Int {
+                var total = 0
+                for symbol in range {
+                    let prefix = symbol &- range.lowerBound
+                    let extraBits = extra && prefix >= 4 ? (prefix &- 2) &>> 1 : 0
+                    total &+= Int(counts[symbol]) &* (Int(code.lengths[symbol]) &+ extraBits)
+                }
+                return total
+            }
+            let copies = literalCount..<(literalCount &+ lengthPrefixCount)
+            return bits(green, histograms.green, 0..<literalCount)
+                &+ bits(green, histograms.green, copies, extra: true)
+                &+ bits(green, histograms.green, copies.upperBound..<histograms.green.count)
+                &+ bits(red, histograms.red, 0..<256) &+ bits(blue, histograms.blue, 0..<256)
+                &+ bits(alpha, histograms.alpha, 0..<256)
+                &+ bits(distance, histograms.distance, 0..<histograms.distance.count, extra: true)
         }
 
         @inline(always)

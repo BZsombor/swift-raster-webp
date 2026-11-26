@@ -74,18 +74,24 @@ enum MatchFinder {
         let minimumLength: Int
     }
 
-    private static var ringBits: Int { 20 }
+    static var ringBits: Int { 20 }
+
+    /// The hash bits for an image of `pixelCount` pixels, from 8 to 18: about one head for
+    /// every two pixels, which costs no measurable compression.
+    static func hashBits(pixelCount: Int) -> Int {
+        var hashBits = 8
+        while hashBits < 18, 1 &<< hashBits < pixelCount &>> 1 {
+            hashBits &+= 1
+        }
+        return hashBits
+    }
 
     static func parse(_ pixels: Span<UInt32>, width: Int, settings: Settings) -> Parse {
         let pixelCount = pixels.count
         var parse = Parse(pixelCount: pixelCount)
         guard pixelCount > 1 else { return parse }
 
-        // Enough hash bits for the image, up to 2^18 heads.
-        var hashBits = 8
-        while hashBits < 18, 1 &<< hashBits < pixelCount {
-            hashBits &+= 1
-        }
+        let hashBits = Self.hashBits(pixelCount: pixelCount)
         var heads = [Int32](repeating: -1, count: 1 &<< hashBits)
         var links = [Int32](repeating: -1, count: min(pixelCount, 1 &<< ringBits))
         let ringMask = (1 &<< ringBits) &- 1
@@ -142,7 +148,7 @@ enum MatchFinder {
 
     /// The hash of a pair of pixels, `64 - hashShift` bits wide.
     @inline(always)
-    private static func hash(_ first: UInt32, _ second: UInt32, _ hashShift: UInt64) -> Int {
+    static func hash(_ first: UInt32, _ second: UInt32, _ hashShift: UInt64) -> Int {
         let pair = UInt64(first) | UInt64(second) &<< 32
         return Int(truncatingIfNeeded: (pair &* 0x9E37_79B9_7F4A_7C15) &>> hashShift)
     }
@@ -212,7 +218,7 @@ enum MatchFinder {
 
     /// The number of equal pixels from `position` and from the earlier `source`.
     @inline(always)
-    private static func matchLength(_ pixels: Span<UInt32>, _ position: Int, _ source: Int, _ maximum: Int) -> Int {
+    static func matchLength(_ pixels: Span<UInt32>, _ position: Int, _ source: Int, _ maximum: Int) -> Int {
         var length = 0
         while length < maximum, pixels[position &+ length] == pixels[source &+ length] {
             length &+= 1
