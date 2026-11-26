@@ -63,6 +63,24 @@ enum TestImage {
         return pixels
     }
 
+    /// A random 7 × 5 tile repeated over the image, with a few random pixels, so that copies
+    /// come from the left, from above and from farther away.
+    static func tiles(width: Int, height: Int, seed: UInt64) -> [UInt8] {
+        var generator = SplitMix64(state: seed)
+        let tile = (0..<35).map { _ in [generator.byte(), generator.byte(), generator.byte(), generator.byte()] }
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                if generator.next(below: 50) == 0 {
+                    pixels += [generator.byte(), generator.byte(), generator.byte(), 255]
+                } else {
+                    pixels += tile[(y % 5) * 7 + x % 7]
+                }
+            }
+        }
+        return pixels
+    }
+
     /// One color everywhere.
     static func solid(width: Int, height: Int) -> [UInt8] {
         Array(repeating: [12, 34, 56, 255], count: width * height).flatMap { $0 }
