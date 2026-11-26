@@ -16,8 +16,9 @@ private let efforts: [(name: String, effort: WebPEncodingEffort)] = [
     ("fast", .fast), ("balanced", .balanced), ("best", .best),
 ]
 
-/// The cache format: libwebp encodes raw PAM pixels, so no decoder's memory hides the encoder's.
-private let cacheFormat = "pam"
+/// The cache format: libwebp encodes raw PAM pixels, so no decoder's memory hides the encoder's,
+/// and its memory is the peak growth of the heap.
+private let cacheFormat = "pam-heap"
 
 /// One column of the report: a libwebp level or one of this package's efforts.
 private struct Column {
@@ -100,8 +101,8 @@ func compareEncoders(corpus: URL, cache: URL) throws {
     }
 }
 
-/// Encodes a PAM file in a process of its own, so that the growth of the peak memory belongs to
-/// this encoding alone, and prints the size, the shortest time and the memory growth.
+/// Encodes a PAM file in a process of its own, so that no other work shares its heap, and
+/// prints the size, the shortest time and the peak growth of the heap during the first run.
 func encodeOne(effort name: String, runs: Int, source: URL, output: URL) throws {
     guard let effort = efforts.first(where: { $0.name == name })?.effort else {
         throw ToolFailure(description: "Unknown effort \(name)")
@@ -114,29 +115,19 @@ func encodeOne(effort name: String, runs: Int, source: URL, output: URL) throws 
     var file: [UInt8] = []
     var growth = 0
     for run in 0..<runs {
-        let before = peakMemory()
         let start = clock.now
-        file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
-        let elapsed = start.duration(to: clock.now).components
         if run == 0 {
-            growth = peakMemory() - before
+            (file, growth) = try HeapPeak.measure {
+                try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
+            }
+        } else {
+            file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
         }
+        let elapsed = start.duration(to: clock.now).components
         best = min(best, Double(elapsed.seconds) * 1e3 + Double(elapsed.attoseconds) * 1e-15)
     }
     try Data(file).write(to: output)
     print("\(file.count)\t\(String(format: "%.3f", best))\t\(growth)")
-}
-
-/// The peak resident memory of this process, in bytes.
-private func peakMemory() -> Int {
-    var usage = rusage()
-    #if os(Linux)
-        getrusage(__rusage_who_t(RUSAGE_SELF.rawValue), &usage)
-        return usage.ru_maxrss * 1024
-    #else
-        getrusage(RUSAGE_SELF, &usage)
-        return usage.ru_maxrss
-    #endif
 }
 
 private func measure(_ program: String, _ arguments: [String], _ image: CorpusImage) throws -> EncodingResult {
@@ -277,7 +268,7 @@ private func printReport(images: [CorpusImage], results: [String: EncodingResult
         let speed = Double(group.reduce(0) { $0 + $1.pixelCount }) / 1e6 / seconds
         return String(format: speed < 1 ? "%.2f Mpx/s" : "%.1f Mpx/s", speed)
     }
-    printTable("Memory growth during encoding, in bytes per pixel of the largest image:") { index, group in
+    printTable("Peak heap growth during encoding, in bytes per pixel of the largest image:") { index, group in
         guard let largest = group.max(by: { $0.pixelCount < $1.pixelCount }),
             let growth = measurements[largest.key]?[index].memoryGrowth
         else { return "–" }
