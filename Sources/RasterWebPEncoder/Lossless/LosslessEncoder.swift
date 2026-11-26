@@ -1,11 +1,5 @@
 /// Encodes an image as a VP8L bitstream (RFC 9649, section 3) inside a WebP file.
 enum LosslessEncoder {
-    /// The size of the green alphabet without a color cache: 256 literals and 24 length codes.
-    static var greenAlphabetSize: Int { 256 + 24 }
-
-    /// The size of the distance alphabet.
-    static var distanceAlphabetSize: Int { 40 }
-
     /// The transform types of RFC 9649, section 4.
     private enum TransformType: UInt32 {
         case predictor = 0
@@ -28,7 +22,16 @@ enum LosslessEncoder {
             case .palette(let palette):
                 writeTransform(.colorIndexing, to: &writer)
                 writer.write(UInt32(palette.colors.count &- 1), count: 8)
-                palette.deltas.withElementSpan { writeImageData($0, isMain: false, to: &writer) }
+                let deltas = palette.deltas
+                deltas.withElementSpan {
+                    EntropyCoder.write(
+                        $0,
+                        width: deltas.count,
+                        isMain: false,
+                        settings: configuration.entropy,
+                        to: &writer
+                    )
+                }
                 codedWidth = palette.applyIndexing(to: &pixels, width: width, height: height)
 
             case .spatial(let subtractsGreen, let predicts):
@@ -46,7 +49,16 @@ enum LosslessEncoder {
                     )
                     writeTransform(.predictor, to: &writer)
                     writer.write(UInt32(configuration.predictorBits &- 2), count: 3)
-                    modes.withElementSpan { writeImageData($0, isMain: false, to: &writer) }
+                    let modeWidth = ForwardTransforms.subsampled(width, bits: configuration.predictorBits)
+                    modes.withElementSpan {
+                        EntropyCoder.write(
+                            $0,
+                            width: modeWidth,
+                            isMain: false,
+                            settings: configuration.entropy,
+                            to: &writer
+                        )
+                    }
 
                     if let colorBits = configuration.colorTransformBits {
                         let elements = ForwardTransforms.applyColorTransform(
@@ -57,13 +69,28 @@ enum LosslessEncoder {
                         )
                         writeTransform(.color, to: &writer)
                         writer.write(UInt32(colorBits &- 2), count: 3)
-                        elements.withElementSpan { writeImageData($0, isMain: false, to: &writer) }
+                        let elementWidth = ForwardTransforms.subsampled(width, bits: colorBits)
+                        elements.withElementSpan {
+                            EntropyCoder.write(
+                                $0,
+                                width: elementWidth,
+                                isMain: false,
+                                settings: configuration.entropy,
+                                to: &writer
+                            )
+                        }
                     }
                 }
             }
             // No more transforms follow.
             writer.write(0, count: 1)
-            writeImageData(pixels.span.extracting(0..<(codedWidth &* height)), isMain: true, to: &writer)
+            EntropyCoder.write(
+                pixels.span.extracting(0..<(codedWidth &* height)),
+                width: codedWidth,
+                isMain: true,
+                settings: configuration.entropy,
+                to: &writer
+            )
         }
         return RIFFWriter.finishLossless(writer.finish())
     }
@@ -82,53 +109,6 @@ enum LosslessEncoder {
         writer.write(1, count: 1)
         writer.write(type.rawValue, count: 2)
     }
-
-    /// Writes an entropy-coded image as literals with one prefix code group and no color cache.
-    ///
-    /// The main image also says that it has no meta prefix codes; the images that hold the data
-    /// of transforms have none by definition (RFC 9649, section 3.7.2).
-    private static func writeImageData(_ pixels: Span<UInt32>, isMain: Bool, to writer: inout BitWriter) {
-        var green = [UInt32](repeating: 0, count: greenAlphabetSize)
-        var red = [UInt32](repeating: 0, count: 256)
-        var blue = [UInt32](repeating: 0, count: 256)
-        var alpha = [UInt32](repeating: 0, count: 256)
-        var index = 0
-        while index < pixels.count {
-            let pixel = pixels[index]
-            green[Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF)] &+= 1
-            red[Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF)] &+= 1
-            blue[Int(truncatingIfNeeded: pixel & 0xFF)] &+= 1
-            alpha[Int(truncatingIfNeeded: pixel &>> 24)] &+= 1
-            index &+= 1
-        }
-        let codes = [green, red, blue, alpha, [UInt32](repeating: 0, count: distanceAlphabetSize)].map {
-            PrefixCode(counts: $0)
-        }
-
-        // No color cache.
-        writer.write(0, count: 1)
-        if isMain {
-            // No meta prefix codes.
-            writer.write(0, count: 1)
-        }
-        for code in codes {
-            code.writeDefinition(to: &writer)
-        }
-
-        let greenCode = codes[0]
-        let redCode = codes[1]
-        let blueCode = codes[2]
-        let alphaCode = codes[3]
-        index = 0
-        while index < pixels.count {
-            let pixel = pixels[index]
-            greenCode.write(Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF), to: &writer)
-            redCode.write(Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF), to: &writer)
-            blueCode.write(Int(truncatingIfNeeded: pixel & 0xFF), to: &writer)
-            alphaCode.write(Int(truncatingIfNeeded: pixel &>> 24), to: &writer)
-            index &+= 1
-        }
-    }
 }
 
 extension LosslessEncoder {
@@ -143,6 +123,9 @@ extension LosslessEncoder {
         /// The size of the color transform's blocks in the same way, or `nil` for no color transform.
         let colorTransformBits: Int?
 
+        /// How the entropy-coded images are parsed and coded.
+        let entropy: EntropyCoder.Settings
+
         init(_ effort: WebPEncodingEffort) {
             // Smaller blocks fit the image better and give smaller files, at some cost in speed.
             switch effort.level {
@@ -150,14 +133,17 @@ extension LosslessEncoder {
                 predictorModes = [11, 1, 2, 12]
                 predictorBits = 5
                 colorTransformBits = nil
+                entropy = .init(matches: .init(chainDepth: 8, lazy: false, minimumLength: 4), maximumCacheBits: 10)
             case .balanced:
                 predictorModes = Array(0...13)
                 predictorBits = 3
                 colorTransformBits = 4
+                entropy = .init(matches: .init(chainDepth: 16, lazy: true, minimumLength: 4), maximumCacheBits: 10)
             case .best:
                 predictorModes = Array(0...13)
                 predictorBits = 2
                 colorTransformBits = 4
+                entropy = .init(matches: .init(chainDepth: 16, lazy: true, minimumLength: 6), maximumCacheBits: 10)
             }
         }
     }
