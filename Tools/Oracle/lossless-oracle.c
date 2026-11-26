@@ -10,17 +10,24 @@
 //
 // The encode mode encodes the RGBA pixels with `WebPConfigLosslessPreset(level)`, on one
 // thread and with `exact`, so every pixel is kept. It prints the file size in bytes, the
-// shortest encoding time in milliseconds, and the growth of the peak memory during the first
-// encoding in bytes.
+// shortest encoding time in milliseconds, and the peak growth of the heap during the first
+// encoding in bytes. Both measurements start from the RGBA pixels, so they include libwebp's
+// copy of them, as they include the Swift encoder's.
 //
 // The verify mode decodes both files with libwebp and exits with 0 when their RGBA pixels are
 // identical, including the color of transparent pixels.
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/resource.h>
 #include <time.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#else
+#include <malloc.h>
+#endif
 #include <webp/decode.h>
 #include <webp/encode.h>
 
@@ -77,15 +84,31 @@ static double now_ms(void) {
     return (double)time.tv_sec * 1e3 + (double)time.tv_nsec * 1e-6;
 }
 
-// The peak resident memory of this process, in bytes.
-static long long peak_memory(void) {
-    struct rusage usage;
-    getrusage(RUSAGE_SELF, &usage);
+// The bytes that the heap holds now.
+static long long heap_in_use(void) {
 #ifdef __APPLE__
-    return (long long)usage.ru_maxrss;
+    malloc_statistics_t statistics;
+    malloc_zone_statistics(NULL, &statistics);
+    return (long long)statistics.size_in_use;
 #else
-    return (long long)usage.ru_maxrss * 1024;
+    struct mallinfo2 info = mallinfo2();
+    return (long long)(info.uordblks + info.hblkhd);
 #endif
+}
+
+// Samples the heap every 100 microseconds and keeps the largest value. Resident memory would
+// also count memory that the allocator keeps after it is freed, such as the input file's.
+static volatile int sampling;
+static volatile long long heap_peak;
+
+static void *sample_heap(void *unused) {
+    (void)unused;
+    while (sampling) {
+        long long value = heap_in_use();
+        if (value > heap_peak) heap_peak = value;
+        usleep(100);
+    }
+    return NULL;
 }
 
 static int encode(int level, int runs, const char *source, const char *output) {
@@ -102,23 +125,33 @@ static int encode(int level, int runs, const char *source, const char *output) {
         config.exact = 1;
         config.thread_level = 0;
 
+        WebPMemoryWriter writer;
+        WebPMemoryWriterInit(&writer);
+
+        pthread_t sampler;
+        long long before = heap_in_use();
+        if (run == 0) {
+            heap_peak = before;
+            sampling = 1;
+            if (pthread_create(&sampler, NULL, sample_heap, NULL) != 0) return 1;
+        }
+        double start = now_ms();
         WebPPicture picture;
         if (!WebPPictureInit(&picture)) return 1;
         picture.use_argb = 1;
         picture.width = width;
         picture.height = height;
         if (!WebPPictureImportRGBA(&picture, pixels, width * 4)) return 1;
-
-        WebPMemoryWriter writer;
-        WebPMemoryWriterInit(&writer);
         picture.writer = WebPMemoryWrite;
         picture.custom_ptr = &writer;
-
-        long long before = peak_memory();
-        double start = now_ms();
         if (!WebPEncode(&config, &picture)) return 1;
         double elapsed = now_ms() - start;
-        if (run == 0) growth = peak_memory() - before;
+        if (run == 0) {
+            sampling = 0;
+            pthread_join(sampler, NULL);
+            long long after = heap_in_use();
+            growth = (heap_peak > after ? heap_peak : after) - before;
+        }
         if (elapsed < best) best = elapsed;
         size = writer.size;
 
