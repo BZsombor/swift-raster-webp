@@ -15,6 +15,7 @@ let usage = """
            webp-tools encoder-compare <corpus-directory> <cache-file>
            webp-tools encode-one <fast|balanced|best> <runs> <source.pam> <output.webp> [--inexact]
            webp-tools metadata-check
+           webp-tools encoder-differential <iterations> [seed] [keep-directory]
     """
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -63,6 +64,16 @@ do {
             source: URL(fileURLWithPath: arguments[3]),
             output: URL(fileURLWithPath: arguments[4]),
             preservesTransparentColor: arguments.count == 5
+        )
+    case ("encoder-differential", 2...4):
+        guard let iterations = Int(arguments[1]) else {
+            throw ToolFailure(description: usage)
+        }
+        let seed = arguments.count >= 3 ? UInt64(arguments[2]) : nil
+        try runEncoderDifferentialTest(
+            iterations: iterations,
+            seed: seed ?? 1,
+            keep: arguments.count == 4 ? URL(fileURLWithPath: arguments[3]) : nil
         )
     case ("metadata-check", 1):
         try checkMetadata()
