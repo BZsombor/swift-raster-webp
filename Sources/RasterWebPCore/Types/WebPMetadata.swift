@@ -12,6 +12,18 @@ public struct WebPMetadata: Hashable, Sendable {
     /// The XMP metadata from the `XMP ` chunk.
     public let xmp: [UInt8]?
 
+    /// Creates metadata to store in a file.
+    ///
+    /// - Parameters:
+    ///   - iccProfile: An ICC color profile, for colors that are not sRGB.
+    ///   - exif: EXIF metadata.
+    ///   - xmp: XMP metadata.
+    public init(iccProfile: [UInt8]? = nil, exif: [UInt8]? = nil, xmp: [UInt8]? = nil) {
+        self.iccProfile = iccProfile
+        self.exif = exif
+        self.xmp = xmp
+    }
+
     /// Reads the color profile and metadata of a complete WebP file.
     ///
     /// - Parameter bytes: The contents of the file.

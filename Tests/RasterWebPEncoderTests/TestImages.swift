@@ -98,6 +98,28 @@ enum TestImage {
         return pixels
     }
 
+    /// An opaque disc with a soft edge, surrounded by fully transparent pixels of random color.
+    static func icon(width: Int, height: Int, seed: UInt64) -> [UInt8] {
+        var generator = SplitMix64(state: seed)
+        var pixels: [UInt8] = []
+        let radius = min(width, height) / 2
+        for y in 0..<height {
+            for x in 0..<width {
+                let dx = x - width / 2
+                let dy = y - height / 2
+                let distance = dx * dx + dy * dy
+                if distance <= (radius - 2) * (radius - 2) {
+                    pixels += [UInt8(x * 3 % 256), UInt8(y * 3 % 256), 128, 255]
+                } else if distance <= radius * radius {
+                    pixels += [UInt8(x * 3 % 256), UInt8(y * 3 % 256), 128, 100]
+                } else {
+                    pixels += [generator.byte(), generator.byte(), generator.byte(), 0]
+                }
+            }
+        }
+        return pixels
+    }
+
     /// One color everywhere.
     static func solid(width: Int, height: Int) -> [UInt8] {
         Array(repeating: [12, 34, 56, 255], count: width * height).flatMap { $0 }
