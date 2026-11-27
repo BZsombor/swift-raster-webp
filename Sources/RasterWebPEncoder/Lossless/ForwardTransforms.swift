@@ -118,30 +118,57 @@ enum ForwardTransforms {
         costs: Span<UInt32>,
         limit: UInt32
     ) -> UInt32 {
-        switch mode {
-        case 0: cost(pixels, block, costs, limit) { _, _, _, _ in 0xFF00_0000 }
-        case 1: cost(pixels, block, costs, limit) { left, _, _, _ in left }
-        case 2: cost(pixels, block, costs, limit) { _, top, _, _ in top }
-        case 3: cost(pixels, block, costs, limit) { _, _, topRight, _ in topRight }
-        case 4: cost(pixels, block, costs, limit) { _, _, _, topLeft in topLeft }
-        case 5:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 5, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 6:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 6, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 7:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 7, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 8:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 8, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 9:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 9, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 10:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 10, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 11:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 11, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        case 12:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 12, left: $0, top: $1, topRight: $2, topLeft: $3) }
-        default:
-            cost(pixels, block, costs, limit) { Pixel.predict(mode: 13, left: $0, top: $1, topRight: $2, topLeft: $3) }
+        // Unchecked access (docs/unsafe-audit.md): a block starts at row and column 1 or later,
+        // so every neighbor is in the image, and the top-right neighbor of a row's last pixel
+        // is the first pixel of the row. A residual's channels index tables of 256 entries.
+        precondition(block.rows.lowerBound >= 1 && block.columns.lowerBound >= 1 && costs.count == 1024)
+        precondition(block.rows.upperBound &* block.width <= pixels.count && block.columns.upperBound <= block.width)
+        return unsafe pixels.withUnchecked { pixels in
+            unsafe costs.withUnchecked { costs in
+                switch mode {
+                case 0: unsafe cost(pixels, block, costs, limit) { _, _, _, _ in 0xFF00_0000 }
+                case 1: unsafe cost(pixels, block, costs, limit) { left, _, _, _ in left }
+                case 2: unsafe cost(pixels, block, costs, limit) { _, top, _, _ in top }
+                case 3: unsafe cost(pixels, block, costs, limit) { _, _, topRight, _ in topRight }
+                case 4: unsafe cost(pixels, block, costs, limit) { _, _, _, topLeft in topLeft }
+                case 5:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 5, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 6:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 6, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 7:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 7, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 8:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 8, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 9:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 9, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 10:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 10, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 11:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 11, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                case 12:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 12, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                default:
+                    unsafe cost(pixels, block, costs, limit) {
+                        Pixel.predict(mode: 13, left: $0, top: $1, topRight: $2, topLeft: $3)
+                    }
+                }
+            }
         }
     }
 
@@ -149,11 +176,11 @@ enum ForwardTransforms {
     ///
     /// Rows are stored one after another, so the top-right neighbor of a row's last pixel is the
     /// first pixel of the row itself, which is the neighbor that the format prescribes.
-    @inline(always)
+    @unsafe @inline(always)
     private static func cost(
-        _ pixels: Span<UInt32>,
+        _ pixels: UnsafeBufferPointer<UInt32>,
         _ block: Block,
-        _ costs: Span<UInt32>,
+        _ costs: UnsafeBufferPointer<UInt32>,
         _ limit: UInt32,
         _ prediction: (_ left: UInt32, _ top: UInt32, _ topRight: UInt32, _ topLeft: UInt32) -> UInt32
     ) -> UInt32 {
@@ -163,11 +190,11 @@ enum ForwardTransforms {
             let end = row &* block.width &+ block.columns.upperBound
             while index < end {
                 let top = index &- block.width
-                let residual = Pixel.subtract(
+                let residual = unsafe Pixel.subtract(
                     pixels[index],
                     prediction(pixels[index &- 1], pixels[top], pixels[top &+ 1], pixels[top &- 1])
                 )
-                total &+= channelCosts(residual, costs)
+                total &+= unsafe channelCosts(residual, costs)
                 index &+= 1
             }
             if total >= limit {
@@ -179,9 +206,9 @@ enum ForwardTransforms {
 
     /// The sum of the costs of a residual's four channels, from tables of 256 entries per channel
     /// in the order alpha, red, green and blue.
-    @inline(always)
-    private static func channelCosts(_ residual: UInt32, _ costs: Span<UInt32>) -> UInt32 {
-        costs[Int(truncatingIfNeeded: residual &>> 24)]
+    @unsafe @inline(always)
+    private static func channelCosts(_ residual: UInt32, _ costs: UnsafeBufferPointer<UInt32>) -> UInt32 {
+        unsafe costs[Int(truncatingIfNeeded: residual &>> 24)]
             &+ costs[256 &+ Int(truncatingIfNeeded: (residual &>> 16) & 0xFF)]
             &+ costs[512 &+ Int(truncatingIfNeeded: (residual &>> 8) & 0xFF)]
             &+ costs[768 &+ Int(truncatingIfNeeded: residual & 0xFF)]
@@ -194,25 +221,81 @@ enum ForwardTransforms {
         mode: UInt32,
         into histogram: inout [UInt32]
     ) {
+        // Unchecked access, as in `predictionCost`.
+        precondition(block.rows.lowerBound >= 1 && block.columns.lowerBound >= 1 && histogram.count == 1024)
+        precondition(block.rows.upperBound &* block.width <= pixels.count && block.columns.upperBound <= block.width)
+        histogram.withMutableElementSpan { histogram in
+            unsafe histogram.withUnchecked { histogram in
+                unsafe pixels.withUnchecked { pixels in
+                    switch mode {
+                    case 0: unsafe accumulate(pixels, block, histogram) { _, _, _, _ in 0xFF00_0000 }
+                    case 1: unsafe accumulate(pixels, block, histogram) { left, _, _, _ in left }
+                    case 2: unsafe accumulate(pixels, block, histogram) { _, top, _, _ in top }
+                    case 3: unsafe accumulate(pixels, block, histogram) { _, _, topRight, _ in topRight }
+                    case 4: unsafe accumulate(pixels, block, histogram) { _, _, _, topLeft in topLeft }
+                    case 5:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 5, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 6:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 6, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 7:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 7, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 8:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 8, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 9:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 9, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 10:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 10, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 11:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 11, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    case 12:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 12, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    default:
+                        unsafe accumulate(pixels, block, histogram) {
+                            Pixel.predict(mode: 13, left: $0, top: $1, topRight: $2, topLeft: $3)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Adds the residuals of a block to `histogram`, 256 counts per channel.
+    @unsafe @inline(always)
+    private static func accumulate(
+        _ pixels: UnsafeBufferPointer<UInt32>,
+        _ block: Block,
+        _ histogram: UnsafeMutableBufferPointer<UInt32>,
+        _ prediction: (_ left: UInt32, _ top: UInt32, _ topRight: UInt32, _ topLeft: UInt32) -> UInt32
+    ) {
         for row in block.rows {
             var index = row &* block.width &+ block.columns.lowerBound
             let end = row &* block.width &+ block.columns.upperBound
             while index < end {
                 let top = index &- block.width
-                let residual = Pixel.subtract(
+                let residual = unsafe Pixel.subtract(
                     pixels[index],
-                    Pixel.predict(
-                        mode: mode,
-                        left: pixels[index &- 1],
-                        top: pixels[top],
-                        topRight: pixels[top &+ 1],
-                        topLeft: pixels[top &- 1]
-                    )
+                    prediction(pixels[index &- 1], pixels[top], pixels[top &+ 1], pixels[top &- 1])
                 )
-                histogram[Int(truncatingIfNeeded: residual &>> 24)] &+= 1
-                histogram[256 &+ Int(truncatingIfNeeded: (residual &>> 16) & 0xFF)] &+= 1
-                histogram[512 &+ Int(truncatingIfNeeded: (residual &>> 8) & 0xFF)] &+= 1
-                histogram[768 &+ Int(truncatingIfNeeded: residual & 0xFF)] &+= 1
+                unsafe histogram[Int(truncatingIfNeeded: residual &>> 24)] &+= 1
+                unsafe histogram[256 &+ Int(truncatingIfNeeded: (residual &>> 16) & 0xFF)] &+= 1
+                unsafe histogram[512 &+ Int(truncatingIfNeeded: (residual &>> 8) & 0xFF)] &+= 1
+                unsafe histogram[768 &+ Int(truncatingIfNeeded: residual & 0xFF)] &+= 1
                 index &+= 1
             }
         }
@@ -227,26 +310,31 @@ enum ForwardTransforms {
         modes: Span<UInt32>
     ) {
         let columns = subsampled(width, bits: blockBits)
-        var row = height &- 1
-        while row >= 1 {
-            let rowStart = row &* width
-            let modeRow = (row &>> blockBits) &* columns
-            var end = width
-            while end > 1 {
-                let block = (end &- 1) &>> blockBits
-                let start = max(block &<< blockBits, 1)
-                let mode = (modes[modeRow &+ block] &>> 8) & 0xF
-                subtractPredictions(
-                    from: &pixels,
-                    mode: mode,
-                    range: (rowStart &+ start)..<(rowStart &+ end),
-                    width: width
-                )
-                end = start
+        // Unchecked access (docs/unsafe-audit.md): the runs lie in rows 1 and later from
+        // column 1 on, so every neighbor is in the image.
+        precondition(pixels.count == width &* height)
+        unsafe pixels.withUnchecked { pixels in
+            var row = height &- 1
+            while row >= 1 {
+                let rowStart = row &* width
+                let modeRow = (row &>> blockBits) &* columns
+                var end = width
+                while end > 1 {
+                    let block = (end &- 1) &>> blockBits
+                    let start = max(block &<< blockBits, 1)
+                    let mode = (modes[modeRow &+ block] &>> 8) & 0xF
+                    unsafe subtractPredictions(
+                        from: pixels,
+                        mode: mode,
+                        range: (rowStart &+ start)..<(rowStart &+ end),
+                        width: width
+                    )
+                    end = start
+                }
+                // The leftmost pixel is predicted from the one above it.
+                unsafe pixels[rowStart] = Pixel.subtract(pixels[rowStart], pixels[rowStart &- width])
+                row &-= 1
             }
-            // The leftmost pixel is predicted from the one above it.
-            pixels[rowStart] = Pixel.subtract(pixels[rowStart], pixels[rowStart &- width])
-            row &-= 1
         }
 
         // The top row is predicted from the left, and its first pixel from opaque black.
@@ -259,42 +347,61 @@ enum ForwardTransforms {
     }
 
     /// Replaces a run of pixels that share a mode with their residuals, from right to left.
+    @unsafe
     private static func subtractPredictions(
-        from pixels: inout MutableSpan<UInt32>,
+        from pixels: UnsafeMutableBufferPointer<UInt32>,
         mode: UInt32,
         range: Range<Int>,
         width: Int
     ) {
         switch mode {
-        case 0: residuals(&pixels, range, width) { _, _, _, _ in 0xFF00_0000 }
-        case 1: residuals(&pixels, range, width) { left, _, _, _ in left }
-        case 2: residuals(&pixels, range, width) { _, top, _, _ in top }
-        case 3: residuals(&pixels, range, width) { _, _, topRight, _ in topRight }
-        case 4: residuals(&pixels, range, width) { _, _, _, topLeft in topLeft }
+        case 0: unsafe residuals(pixels, range, width) { _, _, _, _ in 0xFF00_0000 }
+        case 1: unsafe residuals(pixels, range, width) { left, _, _, _ in left }
+        case 2: unsafe residuals(pixels, range, width) { _, top, _, _ in top }
+        case 3: unsafe residuals(pixels, range, width) { _, _, topRight, _ in topRight }
+        case 4: unsafe residuals(pixels, range, width) { _, _, _, topLeft in topLeft }
         case 5:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 5, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 5, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 6:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 6, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 6, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 7:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 7, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 7, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 8:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 8, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 8, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 9:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 9, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 9, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 10:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 10, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 10, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 11:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 11, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 11, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         case 12:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 12, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 12, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         default:
-            residuals(&pixels, range, width) { Pixel.predict(mode: 13, left: $0, top: $1, topRight: $2, topLeft: $3) }
+            unsafe residuals(pixels, range, width) {
+                Pixel.predict(mode: 13, left: $0, top: $1, topRight: $2, topLeft: $3)
+            }
         }
     }
 
-    @inline(always)
+    @unsafe @inline(always)
     private static func residuals(
-        _ pixels: inout MutableSpan<UInt32>,
+        _ pixels: UnsafeMutableBufferPointer<UInt32>,
         _ range: Range<Int>,
         _ width: Int,
         _ prediction: (_ left: UInt32, _ top: UInt32, _ topRight: UInt32, _ topLeft: UInt32) -> UInt32
@@ -302,7 +409,7 @@ enum ForwardTransforms {
         var index = range.upperBound &- 1
         while index >= range.lowerBound {
             let top = index &- width
-            pixels[index] = Pixel.subtract(
+            unsafe pixels[index] = Pixel.subtract(
                 pixels[index],
                 prediction(pixels[index &- 1], pixels[top], pixels[top &+ 1], pixels[top &- 1])
             )
