@@ -103,12 +103,19 @@ func compareEncoders(corpus: URL, cache: URL) throws {
 
 /// Encodes a PAM file in a process of its own, so that no other work shares its heap, and
 /// prints the size, the shortest time and the peak growth of the heap during the first run.
-func encodeOne(effort name: String, runs: Int, source: URL, output: URL) throws {
+/// Unless `preservesTransparentColor`, the encoder may change the color of transparent pixels.
+func encodeOne(
+    effort name: String,
+    runs: Int,
+    source: URL,
+    output: URL,
+    preservesTransparentColor: Bool = true
+) throws {
     guard let effort = efforts.first(where: { $0.name == name })?.effort else {
         throw ToolFailure(description: "Unknown effort \(name)")
     }
     let (width, height, pixels) = try readPAM(source)
-    let options = WebPEncodingOptions(effort: effort)
+    let options = WebPEncodingOptions(effort: effort, preservesTransparentColor: preservesTransparentColor)
     let clock = ContinuousClock()
 
     var best = Double.infinity

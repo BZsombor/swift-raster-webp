@@ -29,11 +29,17 @@ struct RIFFChunk {
     let payload: Range<Int>
 }
 
+/// Limits of the RIFF container that the reader and the writer share.
+package enum RIFFLimits {
+    /// The largest size that the RIFF header of a WebP file can declare: 2^32 − 10 bytes, so
+    /// the file with its 8-byte header stays below 4 GiB.
+    package static var maximumRIFFSize: UInt32 { 0xFFFF_FFF6 }
+}
+
 /// Walks consecutive RIFF chunks in a byte range.
 struct RIFFChunkReader {
     private static var chunkHeaderSize: Int { 8 }
     private static var fileHeaderSize: Int { 12 }
-    private static var maximumRIFFSize: UInt32 { 0xFFFF_FFF6 }
 
     private let end: Int
     private var offset: Int
@@ -48,7 +54,7 @@ struct RIFFChunkReader {
         }
 
         let riffSize = bytes.littleEndianUInt32(at: 4)
-        guard riffSize >= UInt32(Self.fileHeaderSize), riffSize <= Self.maximumRIFFSize else {
+        guard riffSize >= UInt32(Self.fileHeaderSize), riffSize <= RIFFLimits.maximumRIFFSize else {
             throw WebPError(.invalidRIFFSize)
         }
 

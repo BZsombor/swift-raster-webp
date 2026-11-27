@@ -32,7 +32,7 @@ public struct WebPError: Error, Hashable, Sendable {
         /// The output buffer or its layout cannot hold the decoded image.
         public static var invalidOutputBuffer: Kind { Kind(rawValue: 6) }
 
-        /// The pixels to encode, or their size or layout, cannot form a WebP image.
+        /// The pixels to encode, their size or layout, or the metadata cannot form a WebP file.
         public static var invalidImage: Kind { Kind(rawValue: 7) }
     }
 
@@ -111,6 +111,7 @@ extension WebPError {
         case pixelBufferTooSmall
         case invalidInputBytesPerRow
         case premultipliedImage
+        case metadataTooLarge
 
         var kind: Kind {
             switch self {
@@ -135,7 +136,8 @@ extension WebPError {
                 .limitExceeded
             case .outputBufferTooSmall, .invalidBytesPerRow:
                 .invalidOutputBuffer
-            case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow, .premultipliedImage:
+            case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow, .premultipliedImage,
+                .metadataTooLarge:
                 .invalidImage
             }
         }
@@ -190,6 +192,7 @@ extension WebPError {
             case .pixelBufferTooSmall: "The pixel buffer is too small for the image size."
             case .invalidInputBytesPerRow: "The input row size is too small for the image width."
             case .premultipliedImage: "The image has premultiplied alpha, which cannot be encoded losslessly."
+            case .metadataTooLarge: "The metadata makes the file larger than a WebP file can be."
             }
         }
     }

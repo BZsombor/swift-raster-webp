@@ -11,9 +11,15 @@ struct BitWriter: ~Copyable {
     private let counts: Bool
     private var countedBytes = 0
 
-    /// Creates a writer that appends to `bytes`.
-    init(appendingTo bytes: consuming [UInt8]) {
+    /// The bytes that the caller appends after the bitstream, which ``reserve(bits:)`` makes
+    /// room for too.
+    private let trailerByteCount: Int
+
+    /// Creates a writer that appends to `bytes`, with room for `trailerByteCount` more bytes
+    /// after the bitstream.
+    init(appendingTo bytes: consuming [UInt8], trailerByteCount: Int = 0) {
         self.bytes = bytes
+        self.trailerByteCount = trailerByteCount
         counts = false
     }
 
@@ -21,14 +27,15 @@ struct BitWriter: ~Copyable {
     /// the memory of its output.
     init(counting: Void) {
         bytes = []
+        trailerByteCount = 0
         counts = true
     }
 
-    /// Makes room for `bitCount` more bits and a few bytes more, so that the bytes of a large
-    /// image are written without growing the buffer step by step.
+    /// Makes room for `bitCount` more bits, a few bytes more and the trailer, so that the bytes
+    /// of a large image are written without growing the buffer step by step.
     mutating func reserve(bits bitCount: Int) {
         guard !counts else { return }
-        bytes.reserveCapacity(bytes.count &+ (bitCount &+ 7) &>> 3 &+ 16)
+        bytes.reserveCapacity(bytes.count &+ (bitCount &+ 7) &>> 3 &+ 16 &+ trailerByteCount)
     }
 
     /// The number of bytes written so far, the last partial byte included.

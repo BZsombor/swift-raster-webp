@@ -15,7 +15,13 @@ enum LosslessEncoder {
         _ image: inout ARGBImage,
         options: WebPEncodingOptions,
         reload: (inout ARGBImage) -> Void
-    ) -> [UInt8] {
+    ) throws(WebPError) -> [UInt8] {
+        let container = try RIFFWriter(
+            width: image.width,
+            height: image.height,
+            hasAlpha: image.hasAlpha,
+            metadata: options.metadata
+        )
         let configuration = Configuration(options.effort)
         var choice: TransformChoice
         if !configuration.triesTransforms {
@@ -46,9 +52,9 @@ enum LosslessEncoder {
                 }
             }
         }
-        var writer = BitWriter(appendingTo: RIFFWriter.losslessHeader)
+        var writer = BitWriter(appendingTo: container.header, trailerByteCount: container.trailerByteCount)
         write(&image, choice: choice, configuration: configuration, to: &writer)
-        return RIFFWriter.finishLossless(writer.finish())
+        return try container.finish(writer.finish())
     }
 
     /// Applies the transforms of `choice` and writes the bitstream.

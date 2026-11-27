@@ -17,13 +17,19 @@ struct ARGBImage: ~Copyable {
     /// Whether any pixel is not fully opaque.
     let hasAlpha: Bool
 
-    /// Copies the caller's pixels after checking that they form a valid image.
+    /// Whether the color of fully transparent pixels is set to zero.
+    private let clearsTransparentColor: Bool
+
+    /// Copies the caller's pixels after checking that they form a valid image. Unless
+    /// `preservesTransparentColor`, fully transparent pixels become 0, the same value for all
+    /// of them, which the transforms and the entropy coder handle best.
     init(
         _ source: Span<UInt8>,
         width: Int,
         height: Int,
         bytesPerRow: Int,
-        format: WebPPixelFormat
+        format: WebPPixelFormat,
+        preservesTransparentColor: Bool = true
     ) throws(WebPError) {
         try Self.validate(source.count, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
         self.width = width
@@ -40,12 +46,28 @@ struct ARGBImage: ~Copyable {
         )
         self.pixels = pixels
         hasAlpha = opaque != 0xFF
+        clearsTransparentColor = hasAlpha && !preservesTransparentColor
+        if clearsTransparentColor {
+            clearTransparentColor()
+        }
     }
 
     /// Copies the caller's pixels again, after the transforms have changed them. The source
     /// must be the one that the image was made from.
     mutating func reload(_ source: Span<UInt8>, bytesPerRow: Int, format: WebPPixelFormat) {
         _ = Self.load(source, into: &pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
+        if clearsTransparentColor {
+            clearTransparentColor()
+        }
+    }
+
+    /// Sets every fully transparent pixel to 0.
+    private mutating func clearTransparentColor() {
+        pixels.withMutableElementSpan { pixels in
+            for index in pixels.indices where pixels[index] < 0x0100_0000 {
+                pixels[index] = 0
+            }
+        }
     }
 
     /// Converts the caller's pixels and returns the bitwise AND of their alpha values.
