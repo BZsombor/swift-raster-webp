@@ -65,6 +65,8 @@ struct BackwardReferenceTests {
         #expect(try WebPDecoder.decode(file).pixels == pixels)
 
         // The parse of the pixels themselves copies whole rows only when they are within reach.
+        // The chains are followed to their full depth: after rows of noise, the adaptive
+        // depth would follow them only one link, which tests the heuristic, not the reach.
         let values = (0..<width * height).map { index in
             pixels[index * 4..<index * 4 + 4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
         }
@@ -72,7 +74,7 @@ struct BackwardReferenceTests {
             unsafe MatchFinder.parse(
                 buffer.span,
                 width: width,
-                settings: .init(chainDepth: 8, lazy: false, minimumLength: 4)
+                settings: .init(chainDepth: 8, shallowChainDepth: 8, lazy: false, minimumLength: 4)
             )
         }
         var copied = 0

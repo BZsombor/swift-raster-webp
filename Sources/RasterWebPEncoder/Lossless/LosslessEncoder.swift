@@ -26,7 +26,12 @@ enum LosslessEncoder {
         var choice: TransformChoice
         if !configuration.triesTransforms {
             choice = image.pixels.withElementSpan {
-                Analysis.chooseTransforms($0, width: image.width, height: image.height)
+                Analysis.chooseTransforms(
+                    $0,
+                    width: image.width,
+                    height: image.height,
+                    rowStep: configuration.analysisRowStep
+                )
             }
         } else {
             // Each choice is tried with the fastest settings, which rank the choices well
@@ -181,6 +186,9 @@ extension LosslessEncoder {
         /// estimates to be the smallest.
         let triesTransforms: Bool
 
+        /// The analysis counts every `analysisRowStep`-th row.
+        let analysisRowStep: Int
+
         init(_ effort: WebPEncodingEffort) {
             // Smaller blocks fit the image better and give smaller files, at some cost in speed.
             switch effort.level {
@@ -189,34 +197,37 @@ extension LosslessEncoder {
                 predictorBits = 4
                 colorTransformBits = nil
                 entropy = .init(
-                    matches: .init(chainDepth: 8, lazy: false, minimumLength: 4),
-                    maximumCacheBits: 10,
+                    matches: .init(chainDepth: 8, shallowChainDepth: 1, lazy: false, minimumLength: 4),
+                    cacheSizes: [1, 10],
                     groups: nil,
                     optimalParse: nil
                 )
                 triesTransforms = false
+                analysisRowStep = 2
             case .balanced:
                 predictorModes = Array(0...13)
                 predictorBits = 2
                 colorTransformBits = 4
                 entropy = .init(
-                    matches: .init(chainDepth: 16, lazy: true, minimumLength: 4),
-                    maximumCacheBits: 10,
+                    matches: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 4),
+                    cacheSizes: Array(1...10),
                     groups: .init(blockBits: 4, maximumGroups: 64, levels: 3, refines: false),
                     optimalParse: nil
                 )
                 triesTransforms = false
+                analysisRowStep = 1
             case .best:
                 predictorModes = Array(0...13)
                 predictorBits = 2
                 colorTransformBits = 4
                 entropy = .init(
-                    matches: .init(chainDepth: 16, lazy: true, minimumLength: 6),
-                    maximumCacheBits: 10,
+                    matches: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 6),
+                    cacheSizes: Array(1...10),
                     groups: .init(blockBits: 3, maximumGroups: 256, levels: 5, refines: true),
                     optimalParse: .init(iterations: 2, chainDepth: 16, longLength: 256)
                 )
                 triesTransforms = true
+                analysisRowStep = 1
             }
         }
     }

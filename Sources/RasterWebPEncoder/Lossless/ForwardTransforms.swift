@@ -50,6 +50,7 @@ enum ForwardTransforms {
             prior.withElementSpan { prior in
                 CostModel.updateCosts(&costs, histogram: histogram, table: table, prior: prior)
                 var pixelsSinceUpdate = 0
+                var previousMode = candidates[0]
                 for blockRow in 0..<rows {
                     // The top row and the left column have fixed predictions.
                     let firstRow = max(blockRow &<< blockBits, 1)
@@ -62,9 +63,17 @@ enum ForwardTransforms {
                         let block = Block(rows: firstRow..<endRow, columns: firstColumn..<endColumn, width: width)
 
                         let mode = costs.withElementSpan { costs in
-                            var bestMode = candidates[0]
-                            var bestCost = UInt32.max
-                            for mode in candidates {
+                            // The mode of the block to the left usually fits this block too, and
+                            // trying it first lets the other modes stop early.
+                            var bestMode = previousMode
+                            var bestCost = predictionCost(
+                                pixels.span,
+                                block,
+                                mode: previousMode,
+                                costs: costs,
+                                limit: .max
+                            )
+                            for mode in candidates where mode != previousMode {
                                 let cost = predictionCost(pixels.span, block, mode: mode, costs: costs, limit: bestCost)
                                 if cost < bestCost {
                                     bestCost = cost
@@ -73,6 +82,7 @@ enum ForwardTransforms {
                             }
                             return bestMode
                         }
+                        previousMode = mode
                         modes[blockRow &* columns &+ blockColumn] = 0xFF00_0000 | mode &<< 8
                         accumulateResiduals(pixels.span, block, mode: mode, into: &histogram)
 

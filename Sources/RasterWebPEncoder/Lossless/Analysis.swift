@@ -12,8 +12,14 @@ enum Analysis {
     /// Estimates the size of the image after each candidate and returns the cheapest.
     ///
     /// The predictor is estimated with one gradient predictor for the whole image, a stand-in
-    /// for the modes that the predictor transform chooses block by block.
-    static func chooseTransforms(_ pixels: Span<UInt32>, width: Int, height: Int) -> TransformChoice {
+    /// for the modes that the predictor transform chooses block by block. Only every
+    /// `rowStep`-th row is counted; the palette always comes from every pixel.
+    static func chooseTransforms(
+        _ pixels: Span<UInt32>,
+        width: Int,
+        height: Int,
+        rowStep: Int = 1
+    ) -> TransformChoice {
         let palette = Palette(pixels)
         // Histograms of the four channels for the pixels as they are, with green subtracted,
         // as gradient residuals, and as residuals with green subtracted. Alpha and green are the
@@ -45,7 +51,7 @@ enum Analysis {
                     countGreenSubtracted(Pixel.subtract(pixel, prediction), into: &histograms, at: 2560)
                     column &+= 1
                 }
-                row &+= 1
+                row &+= rowStep
             }
         }
 

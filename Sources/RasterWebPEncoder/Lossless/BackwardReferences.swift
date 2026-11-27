@@ -67,6 +67,10 @@ enum MatchFinder {
         /// The most chain links followed at a position.
         let chainDepth: Int
 
+        /// The most chain links followed while the chains rarely give the copy that is taken,
+        /// as in photos, where most links are hash collisions that only cost memory accesses.
+        let shallowChainDepth: Int
+
         /// Whether a copy waits a pixel when the next position starts a longer one.
         let lazy: Bool
 
@@ -99,29 +103,36 @@ enum MatchFinder {
 
         heads.withMutableElementSpan { heads in
             links.withMutableElementSpan { links in
-                var inserted = 0
-                /// Links every position before `end` into its chain.
-                func insert(upTo end: Int) {
-                    let last = min(end, pixelCount &- 1)
-                    while inserted < last {
-                        let hash = Self.hash(pixels[inserted], pixels[inserted &+ 1], hashShift)
-                        links[inserted & ringMask] = heads[hash]
-                        heads[hash] = Int32(truncatingIfNeeded: inserted)
-                        inserted &+= 1
-                    }
+                /// Links `position` into its chain and returns the previous position with the
+                /// same hash, the start of the chain before it, or -1.
+                @inline(always) func link(_ position: Int) -> Int {
+                    let hash = Self.hash(pixels[position], pixels[position &+ 1], hashShift)
+                    let previous = heads[hash]
+                    links[position & ringMask] = previous
+                    heads[hash] = Int32(truncatingIfNeeded: position)
+                    return Int(previous)
                 }
-                func find(_ position: Int) -> (length: Int, distance: Int) {
-                    insert(upTo: position)
-                    return Self.longestMatch(
+                /// Links `position` and returns the longest copy of the pixels there.
+                // How often a chain gives the copy that is taken, as a moving average over the
+                // last few hundred searches in units of 2^-20. Below one search in 16, the chains
+                // are followed only `shallowChainDepth` links.
+                var chainRate: UInt32 = 1 &<< 20
+                let rateThreshold: UInt32 = 1 &<< 16
+                @inline(always) func find(_ position: Int) -> (length: Int, distance: Int) {
+                    let chain = position &+ 1 < pixelCount ? link(position) : -1
+                    let depth = chainRate >= rateThreshold ? settings.chainDepth : settings.shallowChainDepth
+                    let match = Self.longestMatch(
                         pixels,
                         at: position,
                         width: width,
-                        heads: heads.span,
+                        chain: chain,
                         links: links.span,
                         ringMask: ringMask,
-                        hashShift: hashShift,
-                        chainDepth: settings.chainDepth
+                        chainDepth: depth
                     )
+                    let wins = match.fromChain && match.length >= settings.minimumLength
+                    chainRate = chainRate &- chainRate &>> 8 &+ (wins ? 4096 : 0)
+                    return (match.length, match.distance)
                 }
 
                 var position = 0
@@ -131,14 +142,25 @@ enum MatchFinder {
                         position &+= 1
                         continue
                     }
+                    // The positions up to `linked` are in their chains.
+                    var linked = position
                     if settings.lazy, position &+ 1 < pixelCount {
                         let next = find(position &+ 1)
+                        linked = position &+ 1
                         if next.length > match.length {
                             position &+= 1
                             match = next
                         }
                     }
                     parse.addCopy(at: position, length: match.length, distance: match.distance)
+                    // The other positions of the copy are linked for later searches; the last
+                    // pixel of the image starts no pair.
+                    let end = min(position &+ match.length, pixelCount &- 1)
+                    var inside = linked &+ 1
+                    while inside < end {
+                        _ = link(inside)
+                        inside &+= 1
+                    }
                     position &+= match.length
                 }
             }
@@ -156,19 +178,19 @@ enum MatchFinder {
     /// Returns the longest earlier copy of the pixels at `position`, or a length below 2.
     ///
     /// The pixel to the left and the one above are tried first: they are the most common
-    /// sources and have the shortest distance codes. Then the chain is followed from the
-    /// nearest position; a farther match replaces a nearer one only when it is longer.
+    /// sources and have the shortest distance codes. Then the chain is followed from `chain`,
+    /// the nearest earlier position with the same hash; a farther match replaces a nearer one
+    /// only when it is longer.
     @inline(always)
     private static func longestMatch(
         _ pixels: Span<UInt32>,
         at position: Int,
         width: Int,
-        heads: Span<Int32>,
+        chain: Int,
         links: Span<Int32>,
         ringMask: Int,
-        hashShift: UInt64,
         chainDepth: Int
-    ) -> (length: Int, distance: Int) {
+    ) -> (length: Int, distance: Int, fromChain: Bool) {
         let maximumLength = min(Parse.maximumLength, pixels.count &- position)
         var bestLength = 0
         var bestDistance = 0
@@ -184,10 +206,11 @@ enum MatchFinder {
             }
         }
         guard maximumLength >= 2, bestLength < maximumLength else {
-            return (bestLength, bestDistance)
+            return (bestLength, bestDistance, false)
         }
 
-        var candidate = Int(heads[hash(pixels[position], pixels[position &+ 1], hashShift)])
+        var candidate = chain
+        var fromChain = false
         var depth = 0
         while candidate >= 0, depth < chainDepth {
             let distance = position &- candidate
@@ -200,6 +223,7 @@ enum MatchFinder {
                 if length > bestLength {
                     bestLength = length
                     bestDistance = distance
+                    fromChain = true
                     if length == maximumLength {
                         break
                     }
@@ -213,7 +237,7 @@ enum MatchFinder {
             candidate = next
             depth &+= 1
         }
-        return (bestLength, bestDistance)
+        return (bestLength, bestDistance, fromChain)
     }
 
     /// The number of equal pixels from `position` and from the earlier `source`.
