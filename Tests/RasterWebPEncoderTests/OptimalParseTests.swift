@@ -69,7 +69,7 @@ struct OptimalParseTests {
                 let lazy = MatchFinder.parse(
                     pixels,
                     width: width,
-                    settings: .init(chainDepth: 16, lazy: true, minimumLength: 4)
+                    settings: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 4)
                 )
                 let lazyImage = EntropyCoder.Image(
                     width: width,

@@ -9,8 +9,9 @@ enum EntropyCoder {
     struct Settings {
         let matches: MatchFinder.Settings
 
-        /// The largest color cache that is considered, as a number of index bits from 0 to 10.
-        let maximumCacheBits: Int
+        /// The color cache sizes that are considered besides no cache, as numbers of index bits
+        /// from 1 to 10 in increasing order.
+        let cacheSizes: [Int]
 
         /// How the main image is divided into prefix code groups, or `nil` for one group.
         let groups: Grouping.Settings?
@@ -92,7 +93,7 @@ enum EntropyCoder {
                 pixels,
                 parse,
                 shortCodes: shortCodes,
-                maximumBits: settings.maximumCacheBits
+                sizes: settings.cacheSizes
             )
             if isMain, let optimal = settings.optimalParse {
                 for _ in 0..<optimal.iterations {
@@ -109,7 +110,7 @@ enum EntropyCoder {
                         pixels,
                         parse,
                         shortCodes: shortCodes,
-                        maximumBits: settings.maximumCacheBits
+                        sizes: settings.cacheSizes
                     )
                 }
             }
@@ -156,21 +157,93 @@ enum EntropyCoder {
             let blockBits = grouping?.blockBits ?? 0
             let blockColumns = grouping?.blockColumns ?? 1
             let blockGroups = grouping?.blockGroups ?? [0]
-            blockGroups.withElementSpan { blockGroups in
-                image.forEachSymbol(pixels, shortCodes) { position, symbol in
-                    var group = 0
-                    if blockBits > 0 {
-                        let row = position / width
-                        let column = position &- row &* width
-                        group = Int(
-                            truncatingIfNeeded: blockGroups[
-                                (row &>> blockBits) &* blockColumns &+ (column &>> blockBits)
-                            ]
-                        )
+            let table = CodeTable(groupCodes, cacheBits: cacheBits)
+            table.entries.withElementSpan { entries in
+                blockGroups.withElementSpan { blockGroups in
+                    image.forEachSymbol(pixels, shortCodes) { position, symbol in
+                        var base = 0
+                        if blockBits > 0 {
+                            let row = position / width
+                            let column = position &- row &* width
+                            base =
+                                Int(
+                                    truncatingIfNeeded: blockGroups[
+                                        (row &>> blockBits) &* blockColumns &+ (column &>> blockBits)
+                                    ]
+                                ) &* table.stride
+                        }
+                        table.write(symbol, base: base, entries: entries, to: &writer)
                     }
-                    groupCodes[group].write(symbol, to: &writer)
                 }
             }
+        }
+    }
+
+    /// The codes of every group in one table, so that writing a symbol reads one entry per
+    /// code. A group's entries follow the layout of ``Histograms``: green, red, blue, alpha
+    /// and distance.
+    struct CodeTable {
+        let entries: [UInt32]
+        let stride: Int
+        let red: Int
+        let blue: Int
+        let alpha: Int
+        let distance: Int
+
+        init(_ groups: [CodeGroup], cacheBits: Int) {
+            red = literalCount &+ lengthPrefixCount &+ (cacheBits > 0 ? 1 &<< cacheBits : 0)
+            blue = red &+ 256
+            alpha = blue &+ 256
+            distance = alpha &+ 256
+            stride = distance &+ 40
+            var entries: [UInt32] = []
+            entries.reserveCapacity(groups.count &* stride)
+            for group in groups {
+                entries += group.green.entries
+                entries += group.red.entries
+                entries += group.blue.entries
+                entries += group.alpha.entries
+                entries += group.distance.entries
+            }
+            self.entries = entries
+        }
+
+        /// Writes a symbol with the codes of the group at `base`. Two codes of at most 15 bits
+        /// each fit one write.
+        @inline(always)
+        func write(_ symbol: Symbol, base: Int, entries: Span<UInt32>, to writer: inout BitWriter) {
+            switch symbol {
+            case .literal(let pixel):
+                let green = entries[base &+ Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF)]
+                let red = entries[base &+ self.red &+ Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF)]
+                let blue = entries[base &+ self.blue &+ Int(truncatingIfNeeded: pixel & 0xFF)]
+                let alpha = entries[base &+ self.alpha &+ Int(truncatingIfNeeded: pixel &>> 24)]
+                Self.write(green, red, to: &writer)
+                Self.write(blue, alpha, to: &writer)
+            case .cacheIndex(let index):
+                Self.write(entries[base &+ literalCount &+ lengthPrefixCount &+ index], to: &writer)
+            case .copy(let length, let distanceCode):
+                let lengthPrefix = CopyCodes.prefix(length)
+                Self.write(entries[base &+ literalCount &+ lengthPrefix.symbol], to: &writer)
+                writer.write(lengthPrefix.extraBits, count: lengthPrefix.extraBitCount)
+                let distancePrefix = CopyCodes.prefix(distanceCode)
+                Self.write(entries[base &+ self.distance &+ distancePrefix.symbol], to: &writer)
+                writer.write(distancePrefix.extraBits, count: distancePrefix.extraBitCount)
+            }
+        }
+
+        @inline(always)
+        private static func write(_ entry: UInt32, to writer: inout BitWriter) {
+            writer.write(entry & 0xFFFF, count: Int(truncatingIfNeeded: entry &>> 16))
+        }
+
+        @inline(always)
+        private static func write(_ first: UInt32, _ second: UInt32, to writer: inout BitWriter) {
+            let firstLength = first &>> 16
+            writer.write(
+                first & 0xFFFF | (second & 0xFFFF) &<< firstLength,
+                count: Int(truncatingIfNeeded: firstLength &+ (second &>> 16))
+            )
         }
     }
 
@@ -276,41 +349,26 @@ enum EntropyCoder {
                 &+ bits(alpha, histograms.alpha, 0..<256)
                 &+ bits(distance, histograms.distance, 0..<histograms.distance.count, extra: true)
         }
-
-        @inline(always)
-        func write(_ symbol: Symbol, to writer: inout BitWriter) {
-            switch symbol {
-            case .literal(let pixel):
-                green.write(Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF), to: &writer)
-                red.write(Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF), to: &writer)
-                blue.write(Int(truncatingIfNeeded: pixel & 0xFF), to: &writer)
-                alpha.write(Int(truncatingIfNeeded: pixel &>> 24), to: &writer)
-            case .cacheIndex(let index):
-                green.write(literalCount &+ lengthPrefixCount &+ index, to: &writer)
-            case .copy(let length, let distanceCode):
-                let lengthPrefix = CopyCodes.prefix(length)
-                green.write(literalCount &+ lengthPrefix.symbol, to: &writer)
-                writer.write(lengthPrefix.extraBits, count: lengthPrefix.extraBitCount)
-                let distancePrefix = CopyCodes.prefix(distanceCode)
-                distance.write(distancePrefix.symbol, to: &writer)
-                writer.write(distancePrefix.extraBits, count: distancePrefix.extraBitCount)
-            }
-        }
     }
 
     /// Chooses the color cache size with the smallest estimated cost, and returns it with the
     /// histograms of the image coded with that cache.
     ///
-    /// Every size from 1 to `maximumBits` index bits is simulated at once: the cache index of a
-    /// size is the top bits of the same hash. For each size only the hits are counted; the
+    /// Every size in `sizes` is simulated at once: the cache index of a size is the top bits of
+    /// the same hash. For each size only the hits are counted; the
     /// misses are the literals minus the hits.
     private static func chooseCache(
         _ pixels: Span<UInt32>,
         _ parse: Parse,
         shortCodes: Span<UInt8>,
-        maximumBits: Int
+        sizes: [Int]
     ) -> (bits: Int, histograms: Histograms) {
-        var plain = Histograms(cacheBits: 0)
+        let maximumBits = sizes.last ?? 0
+        // The counts without a cache: green, red, blue and alpha, 256 each, then the length
+        // prefixes and the distance prefixes.
+        let lengthBase = 1024
+        let distanceBase = lengthBase &+ lengthPrefixCount
+        var counts = [UInt32](repeating: 0, count: distanceBase &+ 40)
         // The caches of all sizes: the cache of `bits` index bits starts at `1 << bits`.
         var caches = [UInt32](repeating: 0, count: 2 << maximumBits)
         // For each size: the hits per cache index at `1 << bits`, and the four channels of the
@@ -318,62 +376,74 @@ enum EntropyCoder {
         var hitIndexes = [UInt32](repeating: 0, count: 2 << maximumBits)
         var hitChannels = [UInt32](repeating: 0, count: (maximumBits &+ 1) &* 1024)
 
-        caches.withMutableElementSpan { caches in
-            hitIndexes.withMutableElementSpan { hitIndexes in
-                hitChannels.withMutableElementSpan { hitChannels in
-                    parse.forEach(pixelCount: pixels.count) { position in
-                        let pixel = pixels[position]
-                        let green = Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF)
-                        let red = Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF)
-                        let blue = Int(truncatingIfNeeded: pixel & 0xFF)
-                        let alpha = Int(truncatingIfNeeded: pixel &>> 24)
-                        plain.green[green] &+= 1
-                        plain.red[red] &+= 1
-                        plain.blue[blue] &+= 1
-                        plain.alpha[alpha] &+= 1
+        counts.withMutableElementSpan { counts in
+            caches.withMutableElementSpan { caches in
+                hitIndexes.withMutableElementSpan { hitIndexes in
+                    hitChannels.withMutableElementSpan { hitChannels in
+                        parse.forEach(pixelCount: pixels.count) { position in
+                            let pixel = pixels[position]
+                            let green = Int(truncatingIfNeeded: (pixel &>> 8) & 0xFF)
+                            let red = 256 &+ Int(truncatingIfNeeded: (pixel &>> 16) & 0xFF)
+                            let blue = 512 &+ Int(truncatingIfNeeded: pixel & 0xFF)
+                            let alpha = 768 &+ Int(truncatingIfNeeded: pixel &>> 24)
+                            counts[green] &+= 1
+                            counts[red] &+= 1
+                            counts[blue] &+= 1
+                            counts[alpha] &+= 1
 
-                        let hash = pixel &* cacheHashMultiplier
-                        var bits = 1
-                        while bits <= maximumBits {
-                            let slot =
-                                (1 &<< bits) &+ Int(truncatingIfNeeded: hash &>> UInt32(truncatingIfNeeded: 32 &- bits))
-                            if caches[slot] == pixel {
-                                hitIndexes[slot] &+= 1
-                                let base = bits &* 1024
-                                hitChannels[base &+ green] &+= 1
-                                hitChannels[base &+ 256 &+ red] &+= 1
-                                hitChannels[base &+ 512 &+ blue] &+= 1
-                                hitChannels[base &+ 768 &+ alpha] &+= 1
-                            } else {
-                                caches[slot] = pixel
-                            }
-                            bits &+= 1
-                        }
-                    } copy: { position, length, pixelDistance in
-                        let lengthCode = CopyCodes.prefix(length)
-                        plain.green[literalCount &+ lengthCode.symbol] &+= 1
-                        let distanceCode = CopyCodes.prefix(
-                            CopyCodes.distanceCode(pixelDistance, shortCodes: shortCodes)
-                        )
-                        plain.distance[distanceCode.symbol] &+= 1
-                        guard maximumBits > 0 else { return }
-                        var index = position
-                        while index < position &+ length {
-                            let pixel = pixels[index]
                             let hash = pixel &* cacheHashMultiplier
-                            var bits = 1
-                            while bits <= maximumBits {
-                                caches[
+                            for bits in sizes {
+                                let slot =
                                     (1 &<< bits)
-                                        &+ Int(truncatingIfNeeded: hash &>> UInt32(truncatingIfNeeded: 32 &- bits))
-                                ] = pixel
-                                bits &+= 1
+                                    &+ Int(truncatingIfNeeded: hash &>> UInt32(truncatingIfNeeded: 32 &- bits))
+                                if caches[slot] == pixel {
+                                    hitIndexes[slot] &+= 1
+                                    let base = bits &* 1024
+                                    hitChannels[base &+ green] &+= 1
+                                    hitChannels[base &+ red] &+= 1
+                                    hitChannels[base &+ blue] &+= 1
+                                    hitChannels[base &+ alpha] &+= 1
+                                } else {
+                                    caches[slot] = pixel
+                                }
                             }
-                            index &+= 1
+                        } copy: { position, length, pixelDistance in
+                            counts[lengthBase &+ CopyCodes.prefix(length).symbol] &+= 1
+                            let distanceCode = CopyCodes.prefix(
+                                CopyCodes.distanceCode(pixelDistance, shortCodes: shortCodes)
+                            )
+                            counts[distanceBase &+ distanceCode.symbol] &+= 1
+                            guard maximumBits > 0 else { return }
+                            var index = position
+                            while index < position &+ length {
+                                let pixel = pixels[index]
+                                let hash = pixel &* cacheHashMultiplier
+                                for bits in sizes {
+                                    caches[
+                                        (1 &<< bits)
+                                            &+ Int(truncatingIfNeeded: hash &>> UInt32(truncatingIfNeeded: 32 &- bits))
+                                    ] = pixel
+                                }
+                                index &+= 1
+                            }
                         }
                     }
                 }
             }
+        }
+
+        var plain = Histograms(cacheBits: 0)
+        for value in 0..<256 {
+            plain.green[value] = counts[value]
+            plain.red[value] = counts[256 &+ value]
+            plain.blue[value] = counts[512 &+ value]
+            plain.alpha[value] = counts[768 &+ value]
+        }
+        for symbol in 0..<lengthPrefixCount {
+            plain.green[literalCount &+ symbol] = counts[lengthBase &+ symbol]
+        }
+        for symbol in 0..<40 {
+            plain.distance[symbol] = counts[distanceBase &+ symbol]
         }
 
         /// The histograms of the image coded with a cache of `bits` index bits.
@@ -406,15 +476,13 @@ enum EntropyCoder {
             }
             var best = (bits: 0, histograms: plain)
             var bestCost = cost(plain)
-            var bits = 1
-            while bits <= maximumBits {
+            for bits in sizes {
                 let candidate = histograms(bits)
                 let candidateCost = cost(candidate)
                 if candidateCost < bestCost {
                     bestCost = candidateCost
                     best = (bits, candidate)
                 }
-                bits &+= 1
             }
             return best
         }
