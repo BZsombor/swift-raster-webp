@@ -21,3 +21,5 @@ jobs:
         run: swift run -c release --package-path Tools webp-tools differential 500 "${GITHUB_RUN_ID}"
       - name: Compare random animations
         run: swift run -c release --package-path Tools webp-tools animation-differential 200 "${GITHUB_RUN_ID}"
+      - name: Decode random encoded images
+        run: swift run -c release --package-path Tools webp-tools encoder-differential 500 "${GITHUB_RUN_ID}"

@@ -39,7 +39,7 @@ func runDifferentialTest(iterations: Int, seed: UInt64) throws {
     }
 }
 
-private func randomImage(_ generator: inout SplitMix64) -> TestImage {
+func randomImage(_ generator: inout SplitMix64) -> TestImage {
     let width = 1 + generator.next(upTo: generator.next(upTo: 4) == 0 ? 600 : 64)
     let height = 1 + generator.next(upTo: generator.next(upTo: 4) == 0 ? 600 : 64)
 

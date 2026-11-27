@@ -12,7 +12,7 @@ private let libwebpLevels = [0, 1, 3, 6, 9]
 private let referenceKey = "libwebp-z6"
 
 /// This package's effort levels, by the names that the command line uses.
-private let efforts: [(name: String, effort: WebPEncodingEffort)] = [
+let efforts: [(name: String, effort: WebPEncodingEffort)] = [
     ("fast", .fast), ("balanced", .balanced), ("best", .best),
 ]
 
