@@ -4,7 +4,8 @@ import PackageDescription
 
 let package = Package(
     name: "raster-webp-benchmarks",
-    platforms: [.macOS(.v13)],
+    // package-benchmark requires macOS 15 since a release after 1.39.0.
+    platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: ".."),
         .package(url: "https://github.com/ordo-one/package-benchmark", from: "1.0.0"),
