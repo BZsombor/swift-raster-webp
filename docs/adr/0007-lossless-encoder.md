@@ -33,7 +33,7 @@ RFC 9649 defines the VP8L bitstream and the container exactly, but it leaves the
 
 **Unchecked memory access in two kernels.** The hash chain search and the predictor's cost, counting and subtraction loops access memory without bounds checks, which makes the `fast` level about 13% faster. Preconditions check the sizes before each loop, and [docs/unsafe-audit.md](../unsafe-audit.md) lists each kernel with the invariant that keeps its indices in range. All other encoder code uses bounds-checked spans.
 
-**Compatibility.** The encoder writes only structures that the decoders we test accept. Its files are checked with this package's decoder in every test, and with libwebp's `dwebp` and `webpmux` and Apple's ImageIO in `webp-tools encoder-differential`, which the Differential workflow runs every night with the libwebp of Ubuntu 24.04.
+**Compatibility.** The encoder writes only structures that the decoders we test accept. Its files are checked with this package's decoder in every test, and with libwebp's `dwebp` and `webpmux` and Apple's ImageIO in `webp-tools encoder-differential`, which the Differential workflow runs every night with the libwebp of Ubuntu 24.04. Before the first release, 300 random files from that tool decoded to the encoded pixels with libwebp 1.6.0 and 1.3.2, ImageIO and the Rust `image-webp` 0.2.4 crate.
 
 ## Consequences
 
