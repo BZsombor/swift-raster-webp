@@ -26,7 +26,7 @@ if let profile = metadata.iccProfile {
 }
 ```
 
-Parsing treats every input as untrusted. Invalid data produces a ``WebPError``, and parsing never copies the input, except for the metadata that ``WebPMetadata`` returns.
+Parsing treats every input as untrusted. Invalid data produces a ``WebPError``, and parsing never copies the input, except for the metadata that ``WebPMetadata`` returns. The encoder in `RasterWebPEncoder` writes a ``WebPMetadata`` value into the files it creates.
 
 ## Topics
 
@@ -43,7 +43,7 @@ Parsing treats every input as untrusted. Invalid data produces a ``WebPError``, 
 - ``WebPFrameBlending``
 - ``WebPFrameDisposal``
 
-### Reading metadata
+### Reading and writing metadata
 
 - ``WebPMetadata``
 
