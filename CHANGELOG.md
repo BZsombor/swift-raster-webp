@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Lossless (VP8L) encoding with `WebPEncoder.encodeLossless`, from RGBA, BGRA, RGB or BGR pixels, with or without row padding, or from a decoded `WebPImage`. The same input gives the same file on every platform.
+- `WebPEncodingOptions` with three effort levels (`.fast`, `.balanced`, `.best`), ICC, EXIF and XMP metadata in a `VP8X` container, and `preservesTransparentColor` to let the encoder clear the color of fully transparent pixels.
+- `WebPMetadata(iccProfile:exif:xmp:)` for creating metadata to encode.
+- `WebPError.Kind.invalidImage` for pixels, sizes, layouts and metadata that cannot form a WebP file.
+
 ### Changed
 
 - `WebPPixelFormat`, `WebPAlphaMode` and `WebPImage` moved from `RasterWebPDecoder` to `RasterWebPCore`, because the encoder uses them too. `RasterWebPDecoder` re-exports `RasterWebPCore`, so code that imports either module keeps compiling.
