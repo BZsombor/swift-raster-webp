@@ -26,16 +26,28 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
-    # Breaking changes are allowed before 1.0, so this only reports them for now.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+      # Breaking changes are allowed before 1.0, so they are reported as warnings and the check
+      # passes. Any other failure, such as a build error, still fails it. From 1.0 on, breaking
+      # changes should fail it too: then run the diagnosis without the fallback.
       - name: Compare with the base branch
+        shell: bash
         run: |
           git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-          swift package diagnose-api-breaking-changes "origin/${GITHUB_BASE_REF}"
+          if output="$(swift package diagnose-api-breaking-changes "origin/${GITHUB_BASE_REF}" 2>&1)"; then
+            echo "${output}"
+          elif grep -q "API breakage:" <<< "${output}"; then
+            echo "${output}"
+            grep -o "API breakage: .*" <<< "${output}" | sort -u | while read -r line; do
+              echo "::warning title=API compatibility::${line}"
+            done
+          else
+            echo "${output}"
+            exit 1
+          fi
 
   documentation:
     name: Documentation

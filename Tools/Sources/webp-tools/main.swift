@@ -12,6 +12,10 @@ let usage = """
            webp-tools animation-speed <file>...
            webp-tools differential <iterations> [seed]
            webp-tools animation-differential <iterations> [seed]
+           webp-tools encoder-compare <corpus-directory> <cache-file>
+           webp-tools encode-one <fast|balanced|best> <runs> <source.pam> <output.webp> [--inexact]
+           webp-tools metadata-check
+           webp-tools encoder-differential <iterations> [seed] [keep-directory]
     """
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -50,6 +54,34 @@ do {
         }
         let seed = arguments.count == 3 ? UInt64(arguments[2]) : nil
         try runAnimationDifferentialTest(iterations: iterations, seed: seed ?? 1)
+    case ("encode-one", 5...6):
+        guard let runs = Int(arguments[2]), arguments.count == 5 || arguments[5] == "--inexact" else {
+            throw ToolFailure(description: usage)
+        }
+        try encodeOne(
+            effort: arguments[1],
+            runs: runs,
+            source: URL(fileURLWithPath: arguments[3]),
+            output: URL(fileURLWithPath: arguments[4]),
+            preservesTransparentColor: arguments.count == 5
+        )
+    case ("encoder-differential", 2...4):
+        guard let iterations = Int(arguments[1]) else {
+            throw ToolFailure(description: usage)
+        }
+        let seed = arguments.count >= 3 ? UInt64(arguments[2]) : nil
+        try runEncoderDifferentialTest(
+            iterations: iterations,
+            seed: seed ?? 1,
+            keep: arguments.count == 4 ? URL(fileURLWithPath: arguments[3]) : nil
+        )
+    case ("metadata-check", 1):
+        try checkMetadata()
+    case ("encoder-compare", 3):
+        try compareEncoders(
+            corpus: URL(fileURLWithPath: arguments[1]),
+            cache: URL(fileURLWithPath: arguments[2])
+        )
     default:
         print(usage)
         exit(2)

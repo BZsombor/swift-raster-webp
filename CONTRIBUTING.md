@@ -60,6 +60,15 @@ swift run -c release --package-path Tools webp-tools differential 500
 swift run -c release --package-path Tools webp-tools animation-differential 200
 ```
 
+Check the encoder's files with libwebp's `dwebp` and `webpmux`, and on macOS with ImageIO. The first command encodes random images with random options, the second every combination of metadata:
+
+```bash
+swift run -c release --package-path Tools webp-tools encoder-differential 500
+swift run -c release --package-path Tools webp-tools metadata-check
+```
+
+The encoder's determinism tests compare the hash of each encoded test file with a recorded value. A change that alters the encoder's choices changes them; the failure message gives the new value.
+
 Compare decoding speed with `dwebp`:
 
 ```bash
@@ -67,7 +76,14 @@ swift run -c release --package-path Tools webp-tools speed image.webp
 swift run -c release --package-path Tools webp-tools animation-speed animation.webp
 ```
 
-Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8` and `animation`:
+The encoder is measured on a corpus of 147 icons, screenshots, photos and textures, mostly from the [QOI benchmark suite](https://qoiformat.org/benchmark/). The script downloads the 1.1 GB archive once, keeps only the chosen images with their license files in `.corpus/encoder/`, and deletes the archive. Then compare with libwebp's lossless encoder at its `cwebp -z` levels. The comparison compiles `Tools/Oracle/lossless-oracle.c`, so it needs the libwebp development files, and it keeps libwebp's results in the cache file between runs:
+
+```bash
+./Scripts/fetch-encoder-corpus.sh
+swift run -c release --package-path Tools webp-tools encoder-compare .corpus/encoder .corpus/encoder-results.tsv
+```
+
+Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8`, `animation` and `encoder`:
 
 ```bash
 docker run --rm -v "$PWD:/work:ro" -w /work swift:6.3-noble Fuzz/run.sh decoder 60

@@ -21,11 +21,12 @@ let package = Package(
     products: [
         .library(name: "RasterWebP", targets: ["RasterWebP"]),
         .library(name: "RasterWebPDecoder", targets: ["RasterWebPDecoder"]),
+        .library(name: "RasterWebPEncoder", targets: ["RasterWebPEncoder"]),
     ],
     targets: [
         .target(
             name: "RasterWebP",
-            dependencies: ["RasterWebPCore", "RasterWebPDecoder"],
+            dependencies: ["RasterWebPCore", "RasterWebPDecoder", "RasterWebPEncoder"],
             swiftSettings: librarySettings
         ),
         .target(
@@ -34,6 +35,11 @@ let package = Package(
         ),
         .target(
             name: "RasterWebPDecoder",
+            dependencies: ["RasterWebPCore"],
+            swiftSettings: librarySettings
+        ),
+        .target(
+            name: "RasterWebPEncoder",
             dependencies: ["RasterWebPCore"],
             swiftSettings: librarySettings
         ),
@@ -84,6 +90,10 @@ let package = Package(
                 .embedInCode("Golden/animations.tsv"),
                 .embedInCode("Golden/fixtures.tsv"),
             ]
+        ),
+        .testTarget(
+            name: "RasterWebPEncoderTests",
+            dependencies: ["RasterWebP", "RasterWebPCore", "RasterWebPDecoder", "RasterWebPEncoder"]
         ),
         .testTarget(
             name: "ConformanceTests",

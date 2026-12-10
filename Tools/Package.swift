@@ -12,8 +12,10 @@ let package = Package(
         .executableTarget(
             name: "webp-tools",
             dependencies: [
-                .product(name: "RasterWebP", package: "swift-raster-webp")
+                .product(name: "RasterWebP", package: "swift-raster-webp"),
+                "HeapStatistics",
             ]
-        )
+        ),
+        .target(name: "HeapStatistics"),
     ]
 )

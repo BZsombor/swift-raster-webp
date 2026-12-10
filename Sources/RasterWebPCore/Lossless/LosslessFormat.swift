@@ -1,9 +1,19 @@
-/// Converts VP8L distance codes into distances in scan-line order.
-enum DistanceMap {
+// Tables of the VP8L format, RFC 9649 section 3, which the decoder and the encoder share.
+//
+// The pixel arithmetic of the transforms is not shared: called across the module boundary, it
+// made lossless decoding 11 to 19 percent slower, so each module keeps its own copy (ADR 0001).
+
+/// Constant tables of the VP8L format.
+package enum LosslessTables {
+    /// The order in which the code lengths of the code length code are stored.
+    ///
+    /// The values come from RFC 9649, section 3.7.2.1.2.
+    package static let codeLengthCodeOrder = [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
     /// The neighboring pixel offsets for distance codes 1 through 120, as `(x, y)` pairs.
     ///
     /// The values come from RFC 9649, section 3.6.2.2.1, figure 20.
-    static let offsets: [Int8] = [
+    package static let distanceOffsets: [Int8] = [
         0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 2, 0, 1, 2, -1, 2,
         2, 1, -2, 1, 2, 2, -2, 2, 0, 3, 3, 0, 1, 3, -1, 3,
         3, 1, -3, 1, 2, 3, -2, 3, 3, 2, -3, 2, 0, 4, 4, 0,

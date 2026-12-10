@@ -2,7 +2,7 @@
 #
 # Builds and runs a fuzzer with libFuzzer and AddressSanitizer on Linux.
 #
-#   Fuzz/run.sh <container|decoder|vp8l|vp8|animation> [seconds]
+#   Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder> [seconds]
 #
 # On macOS, run it in a container:
 #
@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-readonly target="${1:?usage: Fuzz/run.sh <container|decoder|vp8l|vp8|animation> [seconds]}"
+readonly target="${1:?usage: Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder> [seconds]}"
 readonly seconds="${2:-60}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +22,7 @@ case "${target}" in
     vp8l) harness="FuzzVP8L" ;;
     vp8) harness="FuzzVP8" ;;
     animation) harness="FuzzAnimation" ;;
+    encoder) harness="FuzzEncoder" ;;
     *) echo "Unknown fuzz target: ${target}" >&2; exit 2 ;;
 esac
 
@@ -41,10 +42,11 @@ build_library() {
 
 build_library RasterWebPCore
 build_library RasterWebPDecoder
+build_library RasterWebPEncoder
 
 swiftc "${flags[@]}" -module-name "${harness}" \
     "${root}/Fuzz/Sources/${harness}.swift" \
-    -lRasterWebPDecoder -lRasterWebPCore \
+    -lRasterWebPEncoder -lRasterWebPDecoder -lRasterWebPCore \
     -o "${work}/fuzzer"
 
 "${work}/fuzzer" \

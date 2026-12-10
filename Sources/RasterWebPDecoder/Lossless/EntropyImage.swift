@@ -32,6 +32,8 @@ enum EntropyImage {
         let blockMask = hasMetaImage ? (1 &<< metaBits) &- 1 : Int.max
         let cacheShift = UInt32(truncatingIfNeeded: 32 &- colorCacheBits)
         let firstCacheSymbol = literalSymbolCount &+ lengthPrefixCount
+        // A local copy, so the loop does not check the global's initialization for every copy.
+        let distanceOffsets = LosslessTables.distanceOffsets
 
         var position = 0
         var cachedPosition = 0
@@ -68,7 +70,7 @@ enum EntropyImage {
                 reader.refill(input)
                 let distanceSymbol = group.distance.decode(&reader, table: prefixTable)
                 let distanceCode = readPrefixedValue(distanceSymbol, &reader, input)
-                let distance = scanLineDistance(code: distanceCode, width: width)
+                let distance = scanLineDistance(code: distanceCode, width: width, offsets: distanceOffsets)
 
                 guard distance <= position, length <= pixelCount &- position else {
                     throw WebPError(.vp8lInvalidBackwardReference)
@@ -151,12 +153,12 @@ enum EntropyImage {
 
     /// Converts a distance code into a distance in scan-line order.
     @inline(always)
-    private static func scanLineDistance(code: Int, width: Int) -> Int {
+    private static func scanLineDistance(code: Int, width: Int, offsets: [Int8]) -> Int {
         guard code <= 120 else {
             return code &- 120
         }
-        let x = Int(DistanceMap.offsets[(code &- 1) &* 2])
-        let y = Int(DistanceMap.offsets[(code &- 1) &* 2 &+ 1])
+        let x = Int(offsets[(code &- 1) &* 2])
+        let y = Int(offsets[(code &- 1) &* 2 &+ 1])
         return max(x &+ y &* width, 1)
     }
 }

@@ -5,7 +5,7 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
 > [!IMPORTANT]
-> **Early development.** The package decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. Encoding is not supported yet.
+> **Early development.** The package decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images; lossy and animation encoding are not supported yet.
 
 ## Usage
 
@@ -51,6 +51,22 @@ while let frame = try decoder.nextFrame() {
 }
 ```
 
+Encode pixels as a lossless WebP file. The file decodes to exactly these pixels, and the same input gives the same file on every platform:
+
+```swift
+let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480)    // RGBA by default
+```
+
+Choose the effort, store a color profile and metadata, or encode a decoded image again:
+
+```swift
+var options = WebPEncodingOptions(effort: .best)    // .fast, .balanced (default) or .best
+options.metadata = WebPMetadata(iccProfile: profile, exif: exif)
+
+let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, format: .bgra8, options: options)
+let again = try WebPEncoder.encodeLossless(try WebPDecoder.decode(bytes))
+```
+
 Read the properties of a file without decoding it, and its color profile and metadata:
 
 ```swift
@@ -80,7 +96,20 @@ Compared with every independent WebP decoder we found, on one thread, in the sam
   <img alt="Extra memory for lossless decoding: swift-raster-webp 2.5 MB, Go 5.6 MB, TwelveMonkeys 62 MB, zenwebp 71 MB, image-webp 74 MB, libwebp 95 MB, jwebp 129 MB and ImageSharp 226 MB" src="docs/performance/charts/memory-photo-lossless-light.svg">
 </picture>
 
-swift-raster-webp decodes every file of the libwebp test corpus to the same pixels as libwebp, uses no platform intrinsics and checks the bounds of every memory access. See [the full comparison](docs/performance/comparison.md) for small images, binary size, macOS with Apple's ImageIO, the method and a script that reproduces it.
+swift-raster-webp decodes every file of the libwebp test corpus to the same pixels as libwebp, uses no platform intrinsics and checks the bounds of every memory access while decoding. See [the full comparison](docs/performance/comparison.md) for small images, binary size, macOS with Apple's ImageIO, the method and a script that reproduces it.
+
+The lossless encoder, compared with libwebp 1.6.0 on 147 icons, screenshots, photos and textures:
+
+| Encoder | Size | Speed | Extra memory, 24 Mpx photo |
+|---|---:|---:|---:|
+| libwebp `-z 1` | 103.6% | 10.0 Mpx/s | 30.8 bytes/pixel |
+| libwebp `-z 6` (default) | 100% | 4.2 Mpx/s | 30.3 bytes/pixel |
+| libwebp `-z 9` | 98.5% | 0.28 Mpx/s | 55.3 bytes/pixel |
+| swift-raster-webp `.fast` | 106.2% | 39.2 Mpx/s | 5.4 bytes/pixel |
+| swift-raster-webp `.balanced` (default) | 100.4% | 14.5 Mpx/s | 5.5 bytes/pixel |
+| swift-raster-webp `.best` | 97.6% | 3.8 Mpx/s | 5.4 bytes/pixel |
+
+libwebp still writes smaller icons. Two of the encoder's loops skip bounds checks after checking their ranges up front; [the encoder's measurements](docs/performance/m5-vp8l-encoder.md) cover each category, the method and the binary size.
 
 ## Roadmap
 
@@ -88,7 +117,8 @@ swift-raster-webp decodes every file of the libwebp test corpus to the same pixe
 - [x] Lossless decoding (VP8L)
 - [x] Lossy decoding (VP8) with alpha
 - [x] Animation decoding, and ICC, EXIF and XMP access
-- [ ] Lossless encoding, then the 1.0 release
+- [x] Lossless encoding (VP8L) with metadata
+- [ ] The 1.0 release
 - [ ] Lossy and animation encoding
 
 ## Requirements
