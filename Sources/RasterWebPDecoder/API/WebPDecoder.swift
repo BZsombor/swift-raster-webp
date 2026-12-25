@@ -322,7 +322,7 @@ struct ImageSource {
 
 extension WebPDecodingLimits {
     /// Checks that a canvas of the given size stays within the pixel and memory limits.
-    func validateCanvas(width: Int, height: Int) throws(WebPError) {
+    package func validateCanvas(width: Int, height: Int) throws(WebPError) {
         let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
         guard !overflow, pixelCount <= maximumPixelCount else {
             throw WebPError(.pixelLimitExceeded)

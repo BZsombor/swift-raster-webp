@@ -50,6 +50,7 @@ The old names are not kept as deprecated aliases. The changelog lists the replac
 - **`WebPAnimationFrame` repeats the three fields of `WebPFrameTiming`.** Nesting a `timing` value would remove the repetition but make the most common use longer, `frame.timing.duration` instead of `frame.duration`.
 - **Enums and structs.** `WebPCompression`, `WebPAlphaMode`, `WebPFrameBlending` and `WebPFrameDisposal` stay enums, because the file format closes their sets of values. `WebPPixelFormat`, `WebPError.Kind` and `WebPEncodingEffort` stay structs with static values, so that values can be added.
 - **`WebPAnimationDecoder` takes an array only.** It keeps the file between calls, so it must own it. A `Span` would have to be copied.
+- **A separate CoreGraphics module**, described in [ADR 0009](0009-coregraphics-integration.md), adds functions to the existing types and is not re-exported by `RasterWebP`.
 - **No Foundation module.** `Data.span` and `Data.mutableSpan` work with the existing functions from macOS 13 on, and with `FoundationEssentials` on Linux.
 - **Default limits** of 256 million pixels and 2 GiB (1 GiB on 32-bit platforms). The documentation recommends lower values for servers.
 

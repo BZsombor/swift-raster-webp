@@ -1,5 +1,10 @@
 /// Encodes images as WebP files.
 public enum WebPEncoder {
+    /// The largest width and height that every WebP decoder accepts.
+    ///
+    /// VP8L could store 16384, but libwebp's encoder and decoder stop at 16383.
+    package static var maximumDimension: Int { 16383 }
+
     /// Encodes pixels as a lossless WebP file.
     ///
     /// The file decodes to exactly these pixels, including the color of fully transparent ones
