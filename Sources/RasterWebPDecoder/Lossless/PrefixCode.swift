@@ -41,6 +41,37 @@ struct PrefixCode: BitwiseCopyable {
     }
 }
 
+/// The lookup tables of any number of prefix codes, whose storage counts toward a memory budget.
+struct PrefixTable {
+    var entries: [UInt32] = []
+
+    /// The number of entries that the budget has paid for.
+    ///
+    /// The capacity of the array may be larger, but it depends on the memory allocator, and a
+    /// memory limit must accept the same files on every platform.
+    private var reservedCount = 0
+
+    /// Appends `count` zero entries, and at least doubles the storage when it is full.
+    ///
+    /// The old storage stays reserved in the budget, because both exist while the entries are
+    /// copied to the new one.
+    mutating func grow(by count: Int, budget: inout MemoryBudget) throws(WebPError) {
+        let needed = entries.count + count
+        if needed > reservedCount {
+            let capacity = max(needed, 2 * reservedCount)
+            try budget.reserve(count: capacity, elementSize: MemoryLayout<UInt32>.stride)
+            entries.reserveCapacity(capacity)
+            reservedCount = capacity
+        }
+        entries.append(contentsOf: repeatElement(0, count: count))
+    }
+
+    /// Removes every table and keeps the storage for the next ones.
+    mutating func removeAll() {
+        entries.removeAll(keepingCapacity: true)
+    }
+}
+
 /// Builds prefix code lookup tables from code lengths.
 struct PrefixCodeBuilder {
     /// The shape of a validated set of code lengths.
@@ -92,17 +123,20 @@ struct PrefixCodeBuilder {
         return shape
     }
 
-    /// Appends the lookup table for validated code lengths to `table`.
+    /// Appends the lookup table for validated code lengths to `table`, whose growth is taken from
+    /// `budget`.
     mutating func build(
         _ codeLengths: [UInt8],
         symbolCount: Int,
         shape: Shape,
-        into table: inout [UInt32]
-    ) -> PrefixCode {
-        let offset = table.count
+        into table: inout PrefixTable,
+        budget: inout MemoryBudget
+    ) throws(WebPError) -> PrefixCode {
+        let offset = table.entries.count
 
         if let symbol = shape.singleSymbol {
-            table.append(UInt32(truncatingIfNeeded: symbol) << 16)
+            try table.grow(by: 1, budget: &budget)
+            table.entries[offset] = UInt32(truncatingIfNeeded: symbol) << 16
             return PrefixCode(tableOffset: UInt32(truncatingIfNeeded: offset), rootMask: 0)
         }
 
@@ -115,11 +149,11 @@ struct PrefixCodeBuilder {
             symbolCount: symbolCount,
             rootBits: rootBits
         )
-        table.append(contentsOf: repeatElement(0, count: tableSize))
+        try table.grow(by: tableSize, budget: &budget)
 
         for root in 0..<rootSize where secondaryBits[root] > 0 {
             let length = UInt32(rootBits) + UInt32(secondaryBits[root])
-            table[offset + root] = UInt32(truncatingIfNeeded: secondaryOffsets[root]) << 16 | length
+            table.entries[offset + root] = UInt32(truncatingIfNeeded: secondaryOffsets[root]) << 16 | length
         }
 
         // Replicate each symbol over every index that ends with its reversed code.
@@ -136,7 +170,7 @@ struct PrefixCodeBuilder {
             if length <= rootBits {
                 var index = reversed
                 while index < rootSize {
-                    table[offset + index] = entry
+                    table.entries[offset + index] = entry
                     index += 1 << length
                 }
             } else {
@@ -145,7 +179,7 @@ struct PrefixCodeBuilder {
                 let secondarySize = 1 << Int(secondaryBits[root])
                 var index = reversed >> rootBits
                 while index < secondarySize {
-                    table[secondary + index] = entry
+                    table.entries[secondary + index] = entry
                     index += 1 << (length - rootBits)
                 }
             }

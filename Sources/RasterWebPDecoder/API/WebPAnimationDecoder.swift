@@ -116,7 +116,13 @@ public struct WebPAnimationDecoder: Sendable {
             guard try beginStillFrame() else {
                 return nil
             }
-            let image = try WebPDecoder.decode(bytes, options: options)
+            let image: WebPImage
+            do throws(WebPError) {
+                image = try WebPDecoder.decode(bytes, options: options)
+            } catch {
+                failure = error
+                throw error
+            }
             return WebPAnimationFrame(image: image, index: 0, timestamp: 0, duration: 0)
         }
 
@@ -161,8 +167,13 @@ public struct WebPAnimationDecoder: Sendable {
             guard try beginStillFrame() else {
                 return nil
             }
-            _ = try bytes.withElementSpan { (span) throws(WebPError) in
-                try WebPDecoder.decode(span, into: &output, bytesPerRow: bytesPerRow, options: options)
+            do throws(WebPError) {
+                _ = try bytes.withElementSpan { (span) throws(WebPError) in
+                    try WebPDecoder.decode(span, into: &output, bytesPerRow: bytesPerRow, options: options)
+                }
+            } catch {
+                failure = error
+                throw error
             }
             return WebPFrameTiming(index: 0, timestamp: 0, duration: 0)
         }

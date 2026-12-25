@@ -30,11 +30,11 @@ struct LosslessDecoder {
     private var reader: BitReader
     private var budget: MemoryBudget
     private var builder = PrefixCodeBuilder()
-    private var prefixTable: [UInt32] = []
+    private var prefixTable = PrefixTable()
     private var groups: [PrefixCodeGroup] = []
     private var codeLengths = [UInt8](repeating: 0, count: LosslessDecoder.maximumAlphabetSize)
     private var codeLengthCodeLengths = [UInt8](repeating: 0, count: LosslessDecoder.codeLengthCodeCount)
-    private var codeLengthTable: [UInt32] = []
+    private var codeLengthTable = PrefixTable()
 
     /// Decodes a bitstream into `pixels`, which holds `width * height` ARGB values.
     ///
@@ -223,7 +223,7 @@ struct LosslessDecoder {
         var localReader = reader
         defer { reader = localReader }
 
-        try prefixTable.withElementSpan { (table) throws(WebPError) in
+        try prefixTable.entries.withElementSpan { (table) throws(WebPError) in
             try groups.withElementSpan { (groups) throws(WebPError) in
                 try metaImage.withElementSpan { (metaImage) throws(WebPError) in
                     try colorCacheStorage.withMutableElementSpan { (colorCache) throws(WebPError) in
@@ -272,10 +272,9 @@ struct LosslessDecoder {
         let greenAlphabetSize = Self.greenAlphabetBaseSize + colorCacheSize
 
         try budget.reserve(count: count, elementSize: MemoryLayout<PrefixCodeGroup>.stride)
-        prefixTable.removeAll(keepingCapacity: true)
+        prefixTable.removeAll()
         groups.removeAll(keepingCapacity: true)
         groups.reserveCapacity(count)
-        var reservedTableEntries = 0
 
         for index in 0..<count {
             let isUsed = usedGroups.isEmpty || usedGroups[index]
@@ -287,18 +286,13 @@ struct LosslessDecoder {
             group.distance = try readPrefixCode(alphabetSize: Self.distanceAlphabetSize, build: isUsed, input: input)
 
             if isUsed, group.red.isSingleSymbol, group.blue.isSingleSymbol, group.alpha.isSingleSymbol {
-                let red = prefixTable[Int(group.red.tableOffset)] >> 16
-                let blue = prefixTable[Int(group.blue.tableOffset)] >> 16
-                let alpha = prefixTable[Int(group.alpha.tableOffset)] >> 16
+                let red = prefixTable.entries[Int(group.red.tableOffset)] >> 16
+                let blue = prefixTable.entries[Int(group.blue.tableOffset)] >> 16
+                let alpha = prefixTable.entries[Int(group.alpha.tableOffset)] >> 16
                 group.constantLiteralBits = alpha << 24 | red << 16 | blue
                 group.hasConstantLiteralBits = true
             }
             groups.append(group)
-
-            // Charge the tables as they grow, because each group can add thousands of entries.
-            let newEntries = prefixTable.count - reservedTableEntries
-            try budget.reserve(count: newEntries, elementSize: MemoryLayout<UInt32>.stride)
-            reservedTableEntries = prefixTable.count
         }
     }
 
@@ -325,7 +319,13 @@ struct LosslessDecoder {
         guard build else {
             return PrefixCode()
         }
-        return builder.build(codeLengths, symbolCount: alphabetSize, shape: shape, into: &prefixTable)
+        return try builder.build(
+            codeLengths,
+            symbolCount: alphabetSize,
+            shape: shape,
+            into: &prefixTable,
+            budget: &budget
+        )
     }
 
     /// Reads a code that has one or two symbols.
@@ -365,12 +365,13 @@ struct LosslessDecoder {
         }
 
         let shape = try PrefixCodeBuilder.validate(codeLengthCodeLengths, symbolCount: Self.codeLengthCodeCount)
-        codeLengthTable.removeAll(keepingCapacity: true)
-        let code = builder.build(
+        codeLengthTable.removeAll()
+        let code = try builder.build(
             codeLengthCodeLengths,
             symbolCount: Self.codeLengthCodeCount,
             shape: shape,
-            into: &codeLengthTable
+            into: &codeLengthTable,
+            budget: &budget
         )
 
         var remainingTokens = alphabetSize
@@ -389,7 +390,7 @@ struct LosslessDecoder {
             reader.refill(input)
 
             // Code length codes are at most 7 bits long, so they never use a secondary table.
-            let entry = codeLengthTable[Int(reader.peek & code.rootMask)]
+            let entry = codeLengthTable.entries[Int(reader.peek & code.rootMask)]
             reader.consume(Int(entry & 0xFF))
             let token = Int(entry >> 16)
 

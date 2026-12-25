@@ -1,3 +1,5 @@
+internal import RasterWebPCore
+
 /// Converts decoded YUV 4:2:0 planes into ARGB pixels.
 ///
 /// Neither WebP specification defines this step. The conversion uses the BT.601 limited-range
@@ -192,10 +194,12 @@ struct YUVRowConverter {
     private var deferredLuma: [UInt8]
     private var deferredRow = -1
 
-    init(width: Int, height: Int) {
+    init(width: Int, height: Int, budget: inout MemoryBudget) throws(WebPError) {
         self.width = width
         self.height = height
         chromaWidth = (width + 1) / 2
+        // Two rows of 32-bit and two of 8-bit chroma values, and a row of luma values.
+        try budget.reserve(count: 10 * chromaWidth + width, elementSize: 1)
         lastChromaRow = (height - 1) / 2
         uRow = [Int32](repeating: 0, count: chromaWidth)
         vRow = [Int32](repeating: 0, count: chromaWidth)

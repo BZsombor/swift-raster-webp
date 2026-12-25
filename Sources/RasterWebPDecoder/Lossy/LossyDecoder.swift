@@ -84,8 +84,10 @@ struct LossyDecoder {
         let extraRows = header.filterLevel == 0 ? 0 : header.usesSimpleFilter ? 2 : 8
         let lumaCount = (extraRows + 16) * lumaStride
         let chromaCount = (extraRows / 2 + 8) * chromaStride
+        // The last term is one byte of filter information, four subblock modes and two bytes of
+        // coefficient flags for each column.
         try budget.reserve(
-            count: lumaCount + 2 * chromaCount + lumaStride + 2 * chromaStride + macroblockColumns,
+            count: lumaCount + 2 * chromaCount + lumaStride + 2 * chromaStride + 7 * macroblockColumns,
             elementSize: 1
         )
 
