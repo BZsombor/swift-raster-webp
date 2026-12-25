@@ -19,3 +19,6 @@ Benchmarks/Comparison/dotnet/obj/
 docs/PROJECT_PLAN.md
 docs/milestones/
 docs/performance/benchmark-plan.md
+
+# The benchmark package pins its dependencies
+!Benchmarks/Package.resolved
