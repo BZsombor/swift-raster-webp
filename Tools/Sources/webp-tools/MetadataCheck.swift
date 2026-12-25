@@ -36,7 +36,7 @@ private func check(_ image: TestImage, _ metadata: WebPMetadata, in work: URL) t
         image.pixels,
         width: image.width,
         height: image.height,
-        options: WebPEncodingOptions(metadata: metadata)
+        metadata: metadata
     )
     try Data(encoded).write(to: file)
     let description = "\(image.width)×\(image.height) with \(metadata)"

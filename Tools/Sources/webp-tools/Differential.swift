@@ -122,7 +122,8 @@ func runAnimationDifferentialTest(iterations: Int, seed: UInt64) throws {
             var frames: [OracleFrame] = []
             while let frame = try decoder.nextFrame() {
                 let hash = frame.image.pixels.withUnsafeBytes(fnv1a)
-                frames.append(OracleFrame(endTime: frame.timestamp + frame.duration, hash: hash))
+                let endTime = Int(((frame.timestamp + frame.duration) / .milliseconds(1)).rounded())
+                frames.append(OracleFrame(endTime: endTime, hash: hash))
             }
             frameCount += expected.count
 

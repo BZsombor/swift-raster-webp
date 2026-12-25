@@ -115,7 +115,7 @@ func encodeOne(
         throw ToolFailure(description: "Unknown effort \(name)")
     }
     let (width, height, pixels) = try readPAM(source)
-    let options = WebPEncodingOptions(effort: effort, preservesTransparentColor: preservesTransparentColor)
+    let options = WebPLosslessEncodingOptions(effort: effort, preservesTransparentColor: preservesTransparentColor)
     let clock = ContinuousClock()
 
     var best = Double.infinity

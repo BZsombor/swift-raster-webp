@@ -61,9 +61,9 @@ package struct AnimationFrame {
             y: y,
             width: width,
             height: height,
-            duration: duration,
+            duration: .milliseconds(duration),
             blending: flags & 0x02 == 0 ? .alphaBlend : .overwrite,
-            disposal: flags & 0x01 == 0 ? .none : .background,
+            disposal: flags & 0x01 == 0 ? .keep : .background,
             compression: image.compression,
             hasAlpha: lossyAlpha != nil || image.hasAlpha
         )

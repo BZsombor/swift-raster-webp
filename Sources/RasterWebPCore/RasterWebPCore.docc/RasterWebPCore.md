@@ -28,6 +28,8 @@ if let profile = metadata.iccProfile {
 
 Parsing treats every input as untrusted. Invalid data produces a ``WebPError``, and parsing never copies the input, except for the metadata that ``WebPMetadata`` returns. The encoder in `RasterWebPEncoder` writes a ``WebPMetadata`` value into the files it creates.
 
+To show an error, use its description, for example with string interpolation. The package does not import Foundation, so `localizedDescription` returns only a generic text.
+
 ## Topics
 
 ### Reading image properties

@@ -76,7 +76,10 @@ struct AnimationTests {
             #expect(frames.count == expected.count, "\(animation.name)")
             for (frame, golden) in zip(frames, expected) {
                 #expect(fnv1a(frame.image.pixels) == golden.hash, "\(animation.name) frame \(frame.index)")
-                #expect(frame.timestamp + frame.duration == golden.endTime, "\(animation.name) frame \(frame.index)")
+                #expect(
+                    frame.timestamp + frame.duration == .milliseconds(golden.endTime),
+                    "\(animation.name) frame \(frame.index)"
+                )
             }
         }
     }
@@ -88,10 +91,10 @@ struct AnimationTests {
         #expect(frames.count == decoder.info.animation?.frameCount)
         #expect(frames[0] == frames[0])
         #expect(frames[0].blending == .overwrite)
-        #expect(frames[1].blending == .alphaBlend && frames[1].disposal == .none)
+        #expect(frames[1].blending == .alphaBlend && frames[1].disposal == .keep)
         #expect(frames[2].disposal == .background)
         #expect(frames[1].x == 4 && frames[1].y == 2 && frames[1].width == 20 && frames[1].height == 16)
-        #expect(frames.last?.duration == 50)
+        #expect(frames.last?.duration == .milliseconds(50))
         #expect(frames.allSatisfy { $0.compression == .lossless })
     }
 
@@ -188,7 +191,7 @@ struct AnimationTests {
             let frame = try #require(try decoder.nextFrame())
 
             #expect(frame.image == (try WebPDecoder.decode(fixture.bytes)), "\(fixture.name)")
-            #expect(frame.index == 0 && frame.timestamp == 0 && frame.duration == 0)
+            #expect(frame.index == 0 && frame.timestamp == .zero && frame.duration == .zero)
             #expect(try decoder.nextFrame() == nil)
             #expect(decoder.frames == [decoder.frames[0]])
             #expect(decoder.frames[0].width == frame.image.width)
@@ -294,6 +297,17 @@ struct AnimationTests {
             try decodeIntoCallerMemory(animation(of: [partial, covering], width: 64, height: 64), options: options)
         }
         #expect(afterPartial == alone + 60 * 64 * 4)
+    }
+
+    @Test func everyLimitCanBeSetAtOnce() {
+        let limits = WebPDecodingLimits(
+            maximumPixelCount: 1,
+            maximumMemoryByteCount: 2,
+            maximumFrameCount: 3,
+            maximumAnimationPixelCount: 4
+        )
+        #expect(limits.maximumPixelCount == 1 && limits.maximumMemoryByteCount == 2)
+        #expect(limits.maximumFrameCount == 3 && limits.maximumAnimationPixelCount == 4)
     }
 
     @Test func everyTruncationIsReported() {

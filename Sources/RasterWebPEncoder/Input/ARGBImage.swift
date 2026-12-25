@@ -97,8 +97,7 @@ struct ARGBImage: ~Copyable {
         return opaque
     }
 
-    /// Checks the size and the memory layout of an image, with 64-bit arithmetic that cannot
-    /// overflow for any input.
+    /// Checks the size and the memory layout of an image.
     private static func validate(
         _ byteCount: Int,
         width: Int,
@@ -109,14 +108,13 @@ struct ARGBImage: ~Copyable {
         guard (1...maximumDimension).contains(width), (1...maximumDimension).contains(height) else {
             throw WebPError(.invalidImageSize)
         }
-        let rowByteCount = width &* format.bytesPerPixel
-        guard bytesPerRow >= rowByteCount else {
-            throw WebPError(.invalidInputBytesPerRow)
-        }
-        let (rows, overflow) = (height &- 1).multipliedReportingOverflow(by: bytesPerRow)
-        guard !overflow, rows <= byteCount, rowByteCount <= byteCount &- rows else {
-            throw WebPError(.pixelBufferTooSmall)
-        }
+        try WebPImage.validateLayout(
+            byteCount: byteCount,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow,
+            pixelFormat: format
+        )
     }
 
     /// Converts one row of four-byte pixels and returns the bitwise AND of their alpha values.

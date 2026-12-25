@@ -41,7 +41,7 @@ options.limits.maximumPixelCount = 50_000_000
 let image = try WebPDecoder.decode(bytes, options: options)
 ```
 
-Decode the frames of an animation. `WebPDecoder` returns the first frame of an animated file:
+Decode the frames of an animation, whose times are `Duration` values. `WebPDecoder` returns the first frame of an animated file:
 
 ```swift
 var decoder = try WebPAnimationDecoder(bytes)
@@ -60,10 +60,11 @@ let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480)    //
 Choose the effort, store a color profile and metadata, or encode a decoded image again:
 
 ```swift
-var options = WebPEncodingOptions(effort: .best)    // .fast, .balanced (default) or .best
-options.metadata = WebPMetadata(iccProfile: profile, exif: exif)
-
-let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, format: .bgra8, options: options)
+let file = try WebPEncoder.encodeLossless(
+    pixels, width: 640, height: 480, pixelFormat: .bgra8,
+    metadata: WebPMetadata(iccProfile: profile, exif: exif),
+    options: WebPLosslessEncodingOptions(effort: .best)    // .fast, .balanced (default) or .best
+)
 let again = try WebPEncoder.encodeLossless(try WebPDecoder.decode(bytes))
 ```
 

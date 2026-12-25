@@ -92,15 +92,16 @@ public func fuzzEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
     let padding = Int(input.byte() % 4)
     let flags = input.byte()
 
-    var options = WebPEncodingOptions()
+    var options = WebPLosslessEncodingOptions()
     options.effort = [WebPEncodingEffort.fast, .balanced, .best][Int(flags % 3)]
     options.preservesTransparentColor = flags & 0x04 == 0
+    var metadata = WebPMetadata()
     if flags & 0x08 != 0 {
         func payload(_ input: inout InputReader) -> [UInt8]? {
             let size = Int(input.byte())
             return size == 0 ? nil : input.bytes(size - 1)
         }
-        options.metadata = WebPMetadata(
+        metadata = WebPMetadata(
             iccProfile: payload(&input),
             exif: payload(&input),
             xmp: payload(&input)
@@ -143,7 +144,8 @@ public func fuzzEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
                 width: width,
                 height: height,
                 bytesPerRow: bytesPerRow,
-                format: format,
+                pixelFormat: format,
+                metadata: metadata,
                 options: options
             )
         }
@@ -160,11 +162,11 @@ public func fuzzEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
     func stored(_ payload: [UInt8]?) -> [UInt8]? {
         payload.flatMap { $0.isEmpty ? nil : $0 }
     }
-    let metadata = WebPMetadata(
-        iccProfile: stored(options.metadata.iccProfile),
-        exif: stored(options.metadata.exif),
-        xmp: stored(options.metadata.xmp)
+    let expectedMetadata = WebPMetadata(
+        iccProfile: stored(metadata.iccProfile),
+        exif: stored(metadata.exif),
+        xmp: stored(metadata.xmp)
     )
-    precondition((try? WebPMetadata(parsing: file)) == metadata, "The metadata changed")
+    precondition((try? WebPMetadata(parsing: file)) == expectedMetadata, "The metadata changed")
     return 0
 }

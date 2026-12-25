@@ -13,26 +13,31 @@ struct DeterminismTests {
         ("fast", .fast), ("balanced", .balanced), ("best", .best),
     ]
 
-    /// The images, each with the options that it is encoded with.
-    static let cases: [(name: String, width: Int, height: Int, pixels: [UInt8], options: WebPEncodingOptions)] =
+    typealias Case = (
+        name: String, width: Int, height: Int, pixels: [UInt8], metadata: WebPMetadata,
+        options: WebPLosslessEncodingOptions
+    )
+
+    /// The images, each with the metadata and options that it is encoded with.
+    static let cases: [Case] =
         RoundTripTests.images.flatMap { image in
             efforts.map { effort in
                 (
-                    "\(image.name), \(effort.name)", image.width, image.height, image.pixels,
-                    WebPEncodingOptions(effort: effort.effort)
+                    "\(image.name), \(effort.name)", image.width, image.height, image.pixels, WebPMetadata(),
+                    WebPLosslessEncodingOptions(effort: effort.effort)
                 )
             }
         }
         + efforts.map { effort in
             (
                 "icon without transparent color, \(effort.name)", 48, 40,
-                TestImage.icon(width: 48, height: 40, seed: 12),
-                WebPEncodingOptions(effort: effort.effort, preservesTransparentColor: false)
+                TestImage.icon(width: 48, height: 40, seed: 12), WebPMetadata(),
+                WebPLosslessEncodingOptions(effort: effort.effort, preservesTransparentColor: false)
             )
         } + [
             (
                 "gradient with metadata, balanced", 67, 45, TestImage.gradient(width: 67, height: 45),
-                WebPEncodingOptions(metadata: WebPMetadata(iccProfile: [1, 2, 3], exif: [4, 5], xmp: [6]))
+                WebPMetadata(iccProfile: [1, 2, 3], exif: [4, 5], xmp: [6]), WebPLosslessEncodingOptions()
             )
         ]
 
@@ -101,6 +106,7 @@ struct DeterminismTests {
             test.pixels,
             width: test.width,
             height: test.height,
+            metadata: test.metadata,
             options: test.options
         )
         let hash = Self.fnv1a(file)

@@ -23,14 +23,15 @@ func runEncoderDifferentialTest(iterations: Int, seed: UInt64, keep: URL?) throw
             let image = randomImage(&generator)
             let (effort, level) = efforts[generator.next(upTo: efforts.count)]
             let format = [WebPPixelFormat.rgba8, .bgra8, .rgb8, .bgr8][generator.next(upTo: 4)]
-            var options = WebPEncodingOptions(effort: level)
+            var options = WebPLosslessEncodingOptions(effort: level)
             options.preservesTransparentColor = generator.next(upTo: 4) != 0
+            var metadata = WebPMetadata()
             if generator.next(upTo: 4) == 0 {
                 func payload() -> [UInt8]? {
                     generator.next(upTo: 2) == 0
                         ? nil : (0..<1 + generator.next(upTo: 300)).map { _ in generator.byte() }
                 }
-                options.metadata = WebPMetadata(iccProfile: payload(), exif: payload(), xmp: payload())
+                metadata = WebPMetadata(iccProfile: payload(), exif: payload(), xmp: payload())
             }
 
             let (pixels, expected) = layout(
@@ -42,7 +43,8 @@ func runEncoderDifferentialTest(iterations: Int, seed: UInt64, keep: URL?) throw
                 pixels,
                 width: image.width,
                 height: image.height,
-                format: format,
+                pixelFormat: format,
+                metadata: metadata,
                 options: options
             )
             let name = String(format: "%05d.webp", iteration)
@@ -50,13 +52,13 @@ func runEncoderDifferentialTest(iterations: Int, seed: UInt64, keep: URL?) throw
             try Data(bytes).write(to: file)
             expectedHashes += "\(name)\t\(String(format: "%016llx", expected.withUnsafeBytes(fnv1a)))\n"
 
-            let metadataSizes = [options.metadata.iccProfile, options.metadata.exif, options.metadata.xmp]
+            let metadataSizes = [metadata.iccProfile, metadata.exif, metadata.xmp]
                 .map { $0.map { String($0.count) } ?? "-" }
             let description =
                 "\(iteration): \(image.width)×\(image.height), \(effort), \(format.bytesPerPixel) bytes per pixel, "
                 + "transparent color \(options.preservesTransparentColor ? "kept" : "cleared"), "
                 + "metadata \(metadataSizes.joined(separator: "/"))"
-            let problems = try check(file, expected: expected, metadata: options.metadata, in: work)
+            let problems = try check(file, expected: expected, metadata: metadata, in: work)
             if !problems.isEmpty {
                 let failure = "\(description): \(problems.joined(separator: ", "))"
                 failures.append(failure)
