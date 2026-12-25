@@ -57,14 +57,16 @@ struct FrameCompositor {
         // A lossy frame without alpha is opaque, so blending it also replaces the canvas.
         let replaces = isClear || info.blending == .overwrite || (info.compression == .lossy && !info.hasAlpha)
         if info.x == 0, info.width == canvasWidth, replaces {
-            // A frame that replaces whole rows is decoded straight onto the canvas.
+            // A frame that replaces whole rows is decoded straight onto the canvas, while the buffer
+            // of an earlier frame stays allocated.
+            try budget.reserve(count: scratch.count, elementSize: MemoryLayout<UInt32>.stride)
             let rows = (info.y * canvasWidth)..<((info.y + info.height) * canvasWidth)
             try withPart(of: &canvas, rows) { (pixels) throws(WebPError) in
                 try WebPDecoder.decodeImage(bytes, image, budget: &budget, into: &pixels)
             }
         } else {
             let count = info.width * info.height
-            try budget.reserve(count: count, elementSize: MemoryLayout<UInt32>.stride)
+            try budget.reserve(count: max(count, scratch.count), elementSize: MemoryLayout<UInt32>.stride)
             if scratch.count < count {
                 scratch = []
                 scratch = [UInt32](repeating: 0, count: count)

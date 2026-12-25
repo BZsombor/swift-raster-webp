@@ -120,7 +120,7 @@ public struct WebPAnimationDecoder: Sendable {
             return WebPAnimationFrame(image: image, index: 0, timestamp: 0, duration: 0)
         }
 
-        guard let timing = try advance() else {
+        guard let timing = try advance(returnsImage: true) else {
             return nil
         }
         let image = try unsafe WebPDecoder.makeImage(width: info.width, height: info.height, options: options) {
@@ -167,7 +167,7 @@ public struct WebPAnimationDecoder: Sendable {
             return WebPFrameTiming(index: 0, timestamp: 0, duration: 0)
         }
 
-        guard let timing = try advance() else {
+        guard let timing = try advance(returnsImage: false) else {
             return nil
         }
         if WebPDecoder.acceptsWorkingPixels(&output, bytesPerRow: bytesPerRow, width: info.width, options: options) {
@@ -215,7 +215,10 @@ public struct WebPAnimationDecoder: Sendable {
     }
 
     /// Draws the next frame of the animation on the canvas.
-    private mutating func advance() throws(WebPError) -> WebPFrameTiming? {
+    ///
+    /// - Parameter returnsImage: Whether the caller copies the canvas into a new image, which then
+    ///   counts toward the memory limit.
+    private mutating func advance(returnsImage: Bool) throws(WebPError) -> WebPFrameTiming? {
         if let failure {
             throw failure
         }
@@ -236,7 +239,7 @@ public struct WebPAnimationDecoder: Sendable {
         }
 
         let limit = options.limits.maximumMemoryByteCount
-        let canvasCount = canvas.count
+        let pixelCount = canvas.count * (returnsImage ? 2 : 1)
         do throws(WebPError) {
             let duration = try bytes.withElementSpan { (span) throws(WebPError) -> Int? in
                 guard let frame = try reader?.next(in: span) else {
@@ -244,7 +247,7 @@ public struct WebPAnimationDecoder: Sendable {
                 }
                 try canvas.withMutableElementSpan { (pixels) throws(WebPError) in
                     var budget = MemoryBudget(limit: limit)
-                    try budget.reserve(count: canvasCount, elementSize: MemoryLayout<UInt32>.stride)
+                    try budget.reserve(count: pixelCount, elementSize: MemoryLayout<UInt32>.stride)
                     try compositor.draw(frame, from: span, on: &pixels, budget: budget)
                 }
                 return frame.info.duration
