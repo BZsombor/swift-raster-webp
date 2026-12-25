@@ -74,7 +74,7 @@ public struct WebPAnimationDecoder: Sendable {
             guard animation.frameCount <= limits.maximumFrameCount else {
                 throw WebPError(.frameLimitExceeded)
             }
-            guard layout.framePixelCount <= limits.maximumAnimationPixelCount else {
+            guard layout.animationPixelCount <= limits.maximumAnimationPixelCount else {
                 throw WebPError(.animationPixelLimitExceeded)
             }
         }

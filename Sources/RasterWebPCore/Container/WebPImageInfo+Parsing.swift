@@ -103,7 +103,8 @@ extension WebPImageInfo {
         var metadata = MetadataLocations()
         var parameters: AnimationParameters?
         var frameCount = 0
-        var framePixelCount = 0
+        var animationPixelCount = 0
+        let smallestFrameCost = area(canvas.width, canvas.height) / 16
         var compression: WebPCompression?
         var hasAlpha = canvas.declaresAlpha
 
@@ -125,7 +126,9 @@ extension WebPImageInfo {
                     bytes: bytes
                 )
                 frameCount += 1
-                framePixelCount = framePixelCount.saturatingAdd(area(frame.info.width, frame.info.height))
+                animationPixelCount = animationPixelCount.saturatingAdd(
+                    max(area(frame.info.width, frame.info.height), smallestFrameCost)
+                )
                 hasAlpha = hasAlpha || frame.info.hasAlpha
                 compression = compression.merged(with: frame.info.compression)
             default:
@@ -159,7 +162,7 @@ extension WebPImageInfo {
             imagePayload: nil,
             metadata: metadata,
             frames: frames,
-            framePixelCount: framePixelCount
+            animationPixelCount: animationPixelCount
         )
     }
 }
