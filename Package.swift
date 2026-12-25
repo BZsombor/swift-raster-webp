@@ -22,6 +22,7 @@ let package = Package(
         .library(name: "RasterWebP", targets: ["RasterWebP"]),
         .library(name: "RasterWebPDecoder", targets: ["RasterWebPDecoder"]),
         .library(name: "RasterWebPEncoder", targets: ["RasterWebPEncoder"]),
+        .library(name: "RasterWebPCoreGraphics", targets: ["RasterWebPCoreGraphics"]),
     ],
     targets: [
         .target(
@@ -41,6 +42,12 @@ let package = Package(
         .target(
             name: "RasterWebPEncoder",
             dependencies: ["RasterWebPCore"],
+            swiftSettings: librarySettings
+        ),
+        // Empty on platforms without CoreGraphics.
+        .target(
+            name: "RasterWebPCoreGraphics",
+            dependencies: ["RasterWebPCore", "RasterWebPDecoder", "RasterWebPEncoder"],
             swiftSettings: librarySettings
         ),
         .testTarget(
@@ -94,6 +101,10 @@ let package = Package(
         .testTarget(
             name: "RasterWebPEncoderTests",
             dependencies: ["RasterWebP", "RasterWebPCore", "RasterWebPDecoder", "RasterWebPEncoder"]
+        ),
+        .testTarget(
+            name: "RasterWebPCoreGraphicsTests",
+            dependencies: ["RasterWebP", "RasterWebPCoreGraphics"]
         ),
         .testTarget(
             name: "ConformanceTests",

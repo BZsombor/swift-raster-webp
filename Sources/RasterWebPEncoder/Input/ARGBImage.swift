@@ -5,11 +5,6 @@ internal import RasterWebPCore
 ///
 /// This is the encoder's one working copy of the image. The transforms change it in place.
 struct ARGBImage: ~Copyable {
-    /// The largest width and height that every WebP decoder accepts.
-    ///
-    /// VP8L could store 16384, but libwebp's encoder and decoder stop at 16383.
-    static var maximumDimension: Int { 16383 }
-
     let width: Int
     let height: Int
     var pixels: [UInt32]
@@ -105,7 +100,8 @@ struct ARGBImage: ~Copyable {
         bytesPerRow: Int,
         format: WebPPixelFormat
     ) throws(WebPError) {
-        guard (1...maximumDimension).contains(width), (1...maximumDimension).contains(height) else {
+        guard (1...WebPEncoder.maximumDimension).contains(width), (1...WebPEncoder.maximumDimension).contains(height)
+        else {
             throw WebPError(.invalidImageSize)
         }
         try WebPImage.validateLayout(

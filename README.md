@@ -78,6 +78,15 @@ let metadata = try WebPMetadata(parsing: bytes)
 print(metadata.iccProfile?.count, metadata.exif?.count, metadata.xmp?.count)
 ```
 
+On Apple platforms, the separate `RasterWebPCoreGraphics` product converts to and from `CGImage`, with the color space of the file:
+
+```swift
+import RasterWebPCoreGraphics
+
+let image = try WebPDecoder.decodeCGImage(bytes)
+let file = try WebPEncoder.encodeLossless(image)
+```
+
 ## Performance
 
 Compared with every independent WebP decoder we found, on one thread, in the same Linux container on an Apple M5:
