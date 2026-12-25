@@ -38,11 +38,12 @@ struct PrefixCodeTests {
         let codeLengths: [UInt8] = [0, 0, 1]
         let shape = try PrefixCodeBuilder.validate(codeLengths, symbolCount: 3)
         var builder = PrefixCodeBuilder()
-        var table: [UInt32] = []
-        let code = builder.build(codeLengths, symbolCount: 3, shape: shape, into: &table)
+        var table = PrefixTable()
+        var budget = MemoryBudget(limit: 4)
+        let code = try builder.build(codeLengths, symbolCount: 3, shape: shape, into: &table, budget: &budget)
 
         #expect(code.isSingleSymbol)
-        #expect(table.count == 1)
+        #expect(table.entries.count == 1)
     }
 
     /// Creates code lengths for a random complete binary tree.
@@ -105,11 +106,18 @@ struct PrefixCodeTests {
 
             let shape = try PrefixCodeBuilder.validate(codeLengths, symbolCount: codeLengths.count)
             var builder = PrefixCodeBuilder()
-            var table: [UInt32] = []
-            let code = builder.build(codeLengths, symbolCount: codeLengths.count, shape: shape, into: &table)
+            var table = PrefixTable()
+            var budget = MemoryBudget(limit: 1 << 20)
+            let code = try builder.build(
+                codeLengths,
+                symbolCount: codeLengths.count,
+                shape: shape,
+                into: &table,
+                budget: &budget
+            )
 
             let decoded: [Int] = writer.bytes.withUnsafeBufferPointer { input in
-                table.withUnsafeBufferPointer { table in
+                table.entries.withUnsafeBufferPointer { table in
                     var reader = BitReader(range: 0..<input.count)
                     return expected.indices.map { _ in
                         reader.refill(input.span)

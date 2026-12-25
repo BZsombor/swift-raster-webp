@@ -285,7 +285,7 @@ public enum WebPDecoder {
             )
         }
 
-        var converter = YUVRowConverter(width: image.width, height: image.height)
+        var converter = try YUVRowConverter(width: image.width, height: image.height, budget: &budget)
         try LossyDecoder.decode(
             input: bytes,
             payload: image.bitstream,
