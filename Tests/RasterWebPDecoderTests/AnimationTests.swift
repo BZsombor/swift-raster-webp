@@ -405,14 +405,14 @@ private func insertingUnknownChunkIntoFrames(_ bytes: [UInt8]) -> [UInt8] {
 }
 
 /// A frame at the origin of a test animation, encoded as a lossless WebP file.
-private struct TestFrame {
+struct TestFrame {
     let image: [UInt8]
     let width: Int
     let height: Int
 }
 
 /// Returns an animation whose frames replace the pixels that they cover.
-private func animation(of frames: [TestFrame], width: Int, height: Int) -> [UInt8] {
+func animation(of frames: [TestFrame], width: Int, height: Int) -> [UInt8] {
     func littleEndian(_ value: Int, _ byteCount: Int) -> [UInt8] {
         (0..<byteCount).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
     }

@@ -5,7 +5,7 @@ import Testing
 @testable import RasterWebPDecoder
 
 /// Inputs of the kinds that caused vulnerabilities in other WebP decoders, and the findings of
-/// this package's own audit (`docs/security-audit.md`).
+/// this package's own audit.
 @Suite("Security regressions")
 struct SecurityRegressionTests {
     /// The code lengths of a chain: lengths 1, 2, 3 and so on. Without `isComplete`, the last
@@ -199,6 +199,30 @@ struct SecurityRegressionTests {
             }
             #expect(output.allSatisfy { $0 == 0 })
         }
+    }
+
+    // Audit finding: tiny frames on a huge canvas cost far more work than their own pixels.
+    @Test func tinyFramesCountForPartOfTheCanvas() throws {
+        let pixel = try WebPEncoder.encodeLossless([1, 2, 3, 255], width: 1, height: 1)
+        let frame = TestFrame(image: pixel, width: 1, height: 1)
+
+        // A canvas of 160 by 160 pixels, of which 1/16 is 1,600 pixels.
+        let small = animation(of: [TestFrame](repeating: frame, count: 3), width: 160, height: 160)
+        var options = WebPDecodingOptions()
+        options.limits.maximumAnimationPixelCount = 3 * 1_600
+        var decoder = try WebPAnimationDecoder(small, options: options)
+        for _ in 0..<3 {
+            #expect(try decoder.nextFrame() != nil)
+        }
+        options.limits.maximumAnimationPixelCount -= 1
+        let error = #expect(throws: WebPError.self) { try WebPAnimationDecoder(small, options: options) }
+        #expect(error?.kind == .limitExceeded)
+
+        // The file of the audit: 65,536 frames of one pixel on a canvas of 256 megapixels.
+        let hostile = animation(of: [TestFrame](repeating: frame, count: 65_536), width: 16_000, height: 16_000)
+        #expect(hostile.count < 4_000_000)
+        let hostileError = #expect(throws: WebPError.self) { try WebPAnimationDecoder(hostile) }
+        #expect(hostileError?.kind == .limitExceeded)
     }
 
     // Audit finding: a still image reported its error only once.

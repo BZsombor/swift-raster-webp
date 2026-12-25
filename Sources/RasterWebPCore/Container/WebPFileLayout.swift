@@ -16,7 +16,10 @@ package struct WebPFileLayout {
     package let frames: AnimationFrameReader?
 
     /// The number of pixels in all frames together, or `Int.max` if that does not fit in `Int`.
-    package let framePixelCount: Int
+    ///
+    /// Each frame counts for at least 1/16 of the canvas, because the decoder returns the whole
+    /// canvas for every frame.
+    package let animationPixelCount: Int
 
     init(
         info: WebPImageInfo,
@@ -24,14 +27,14 @@ package struct WebPFileLayout {
         alphaPayload: Range<Int>? = nil,
         metadata: MetadataLocations = MetadataLocations(),
         frames: AnimationFrameReader? = nil,
-        framePixelCount: Int? = nil
+        animationPixelCount: Int? = nil
     ) {
         self.info = info
         self.imagePayload = imagePayload
         self.alphaPayload = alphaPayload
         self.metadata = metadata
         self.frames = frames
-        self.framePixelCount = framePixelCount ?? area(info.width, info.height)
+        self.animationPixelCount = animationPixelCount ?? area(info.width, info.height)
     }
 
     /// Locates the contents of a complete WebP file.

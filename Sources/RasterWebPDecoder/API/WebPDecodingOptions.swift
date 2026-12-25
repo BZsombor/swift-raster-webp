@@ -14,8 +14,8 @@ public struct WebPDecodingLimits: Hashable, Sendable {
 
     /// The largest number of pixels that the frames of an animation may have together.
     ///
-    /// This bounds the work of decoding an animation, whose frames may each be as large as the
-    /// canvas.
+    /// This bounds the work of decoding an animation. Every call returns the whole canvas,
+    /// however small its frame is, so each frame counts for at least 1/16 of the canvas.
     public var maximumAnimationPixelCount = Int(clamping: UInt64(1) << 32)
 
     /// Creates decoding limits.
