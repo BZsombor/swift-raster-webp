@@ -3,7 +3,10 @@ public struct WebPDecodingLimits: Hashable, Sendable {
     /// The largest number of pixels that an image may have.
     public var maximumPixelCount: Int
 
-    /// The largest amount of working memory, in bytes, that decoding may allocate.
+    /// The largest amount of memory, in bytes, that decoding may allocate at a time.
+    ///
+    /// This includes the pixels that a decoding call returns, but not the file, memory that the
+    /// caller provides, or images returned by earlier calls.
     public var maximumMemoryByteCount: Int
 
     /// The largest number of frames that an animation may have.
@@ -19,7 +22,8 @@ public struct WebPDecodingLimits: Hashable, Sendable {
     ///
     /// - Parameters:
     ///   - maximumPixelCount: The largest number of pixels that an image may have.
-    ///   - maximumMemoryByteCount: The largest amount of working memory, in bytes.
+    ///   - maximumMemoryByteCount: The largest amount of memory, in bytes, that decoding may
+    ///     allocate at a time.
     public init(
         maximumPixelCount: Int = 256_000_000,
         maximumMemoryByteCount: Int = Int.bitWidth == 64 ? 1 << 31 : 1 << 30

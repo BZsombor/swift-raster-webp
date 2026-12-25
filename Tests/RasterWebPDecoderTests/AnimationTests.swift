@@ -255,6 +255,47 @@ struct AnimationTests {
         #expect(memoryError?.kind == .limitExceeded)
     }
 
+    @Test func memoryLimitCountsTheReturnedImage() throws {
+        let bytes = PackageResources.anim_compose_webp
+        let canvasByteCount = 48 * 40 * 4
+
+        // Decoding into the caller's memory needs everything but the returned image.
+        let limit = try smallestMemoryLimit { options in
+            try decodeIntoCallerMemory(bytes, options: options)
+        }
+        let returning = try smallestMemoryLimit { options in
+            var decoder = try WebPAnimationDecoder(bytes, options: options)
+            while try decoder.nextFrame() != nil {}
+        }
+        #expect(returning == limit + canvasByteCount)
+    }
+
+    @Test func memoryLimitCountsTheBufferKeptBetweenFrames() throws {
+        // The first frame does not cover whole rows, so it is decoded into a separate buffer that
+        // the decoder keeps. The second one is decoded straight onto the canvas.
+        var generator = SplitMix64(state: 7)
+        let noise = (0..<(64 * 64 * 4)).map { _ in UInt8(truncatingIfNeeded: generator.next()) }
+        let part = [UInt8](repeating: 255, count: 60 * 64 * 4)
+        let covering = TestFrame(
+            image: try WebPEncoder.encodeLossless(noise, width: 64, height: 64),
+            width: 64,
+            height: 64
+        )
+        let partial = TestFrame(
+            image: try WebPEncoder.encodeLossless(part, width: 60, height: 64),
+            width: 60,
+            height: 64
+        )
+
+        let alone = try smallestMemoryLimit { options in
+            try decodeIntoCallerMemory(animation(of: [covering], width: 64, height: 64), options: options)
+        }
+        let afterPartial = try smallestMemoryLimit { options in
+            try decodeIntoCallerMemory(animation(of: [partial, covering], width: 64, height: 64), options: options)
+        }
+        #expect(afterPartial == alone + 60 * 64 * 4)
+    }
+
     @Test func everyTruncationIsReported() {
         for animation in animations where animation.bytes.count < 4_000 {
             for length in 0..<animation.bytes.count {
@@ -361,4 +402,63 @@ private func insertingUnknownChunkIntoFrames(_ bytes: [UInt8]) -> [UInt8] {
         }
     }
     return Array("RIFF".utf8) + littleEndian(body.count) + body
+}
+
+/// A frame at the origin of a test animation, encoded as a lossless WebP file.
+private struct TestFrame {
+    let image: [UInt8]
+    let width: Int
+    let height: Int
+}
+
+/// Returns an animation whose frames replace the pixels that they cover.
+private func animation(of frames: [TestFrame], width: Int, height: Int) -> [UInt8] {
+    func littleEndian(_ value: Int, _ byteCount: Int) -> [UInt8] {
+        (0..<byteCount).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
+    }
+    func chunk(_ name: String, _ payload: [UInt8]) -> [UInt8] {
+        Array(name.utf8) + littleEndian(payload.count, 4) + payload + [UInt8](repeating: 0, count: payload.count % 2)
+    }
+
+    var chunks = Array("WEBP".utf8)
+    chunks += chunk("VP8X", [0x12, 0, 0, 0] + littleEndian(width - 1, 3) + littleEndian(height - 1, 3))
+    chunks += chunk("ANIM", [0, 0, 0, 0, 0, 0])
+    for frame in frames {
+        let header =
+            littleEndian(0, 6) + littleEndian(frame.width - 1, 3) + littleEndian(frame.height - 1, 3)
+            + littleEndian(40, 3) + [0x02]
+        // The image chunk follows the 12 bytes of the file header.
+        chunks += chunk("ANMF", header + frame.image[12...])
+    }
+    return Array("RIFF".utf8) + littleEndian(chunks.count, 4) + chunks
+}
+
+/// Decodes every frame into one buffer of the canvas size.
+private func decodeIntoCallerMemory(_ bytes: [UInt8], options: WebPDecodingOptions) throws {
+    var decoder = try WebPAnimationDecoder(bytes, options: options)
+    let bytesPerRow = decoder.info.width * 4
+    var pixels = [UInt32](repeating: 0, count: decoder.info.width * decoder.info.height)
+    try pixels.withUnsafeMutableBytes { buffer in
+        var output = buffer.bindMemory(to: UInt8.self).mutableSpan
+        while try decoder.nextFrame(into: &output, bytesPerRow: bytesPerRow) != nil {}
+    }
+}
+
+/// Returns the smallest memory limit with which `decode` succeeds.
+private func smallestMemoryLimit(_ decode: (WebPDecodingOptions) throws -> Void) throws -> Int {
+    var options = WebPDecodingOptions()
+    try decode(options)
+    var failing = 0
+    var succeeding = 1 << 24
+    while succeeding - failing > 1 {
+        let middle = (failing + succeeding) / 2
+        options.limits.maximumMemoryByteCount = middle
+        do {
+            try decode(options)
+            succeeding = middle
+        } catch let error as WebPError where error.kind == .limitExceeded {
+            failing = middle
+        }
+    }
+    return succeeding
 }
