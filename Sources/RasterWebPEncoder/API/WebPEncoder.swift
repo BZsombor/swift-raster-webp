@@ -10,7 +10,9 @@ public enum WebPEncoder {
     ///   - width: The width of the image, from 1 to 16383 pixels.
     ///   - height: The height of the image, from 1 to 16383 pixels.
     ///   - bytesPerRow: The distance between the starts of consecutive rows in `pixels`.
-    ///   - format: The memory layout of each pixel.
+    ///   - pixelFormat: The memory layout of each pixel.
+    ///   - metadata: The color profile and metadata to store in the file, unchanged. An empty
+    ///     payload is not stored, so the file reads back as if it were `nil`.
     ///   - options: The options for encoding.
     /// - Returns: The contents of the WebP file.
     /// - Throws: A `WebPError` if the size is invalid, `pixels` cannot hold the image or the
@@ -20,19 +22,20 @@ public enum WebPEncoder {
         width: Int,
         height: Int,
         bytesPerRow: Int,
-        format: WebPPixelFormat,
-        options: WebPEncodingOptions = WebPEncodingOptions()
+        pixelFormat: WebPPixelFormat = .rgba8,
+        metadata: WebPMetadata = WebPMetadata(),
+        options: WebPLosslessEncodingOptions = WebPLosslessEncodingOptions()
     ) throws(WebPError) -> [UInt8] {
         var image = try ARGBImage(
             pixels,
             width: width,
             height: height,
             bytesPerRow: bytesPerRow,
-            format: format,
+            format: pixelFormat,
             preservesTransparentColor: options.preservesTransparentColor
         )
-        return try LosslessEncoder.encode(&image, options: options) { image in
-            image.reload(pixels, bytesPerRow: bytesPerRow, format: format)
+        return try LosslessEncoder.encode(&image, metadata: metadata, options: options) { image in
+            image.reload(pixels, bytesPerRow: bytesPerRow, format: pixelFormat)
         }
     }
 
@@ -46,7 +49,9 @@ public enum WebPEncoder {
     ///     rows.
     ///   - width: The width of the image, from 1 to 16383 pixels.
     ///   - height: The height of the image, from 1 to 16383 pixels.
-    ///   - format: The memory layout of each pixel.
+    ///   - pixelFormat: The memory layout of each pixel.
+    ///   - metadata: The color profile and metadata to store in the file, unchanged. An empty
+    ///     payload is not stored, so the file reads back as if it were `nil`.
     ///   - options: The options for encoding.
     /// - Returns: The contents of the WebP file.
     /// - Throws: A `WebPError` if the size is invalid, `pixels` cannot hold the image or the
@@ -55,16 +60,18 @@ public enum WebPEncoder {
         _ pixels: [UInt8],
         width: Int,
         height: Int,
-        format: WebPPixelFormat = .rgba8,
-        options: WebPEncodingOptions = WebPEncodingOptions()
+        pixelFormat: WebPPixelFormat = .rgba8,
+        metadata: WebPMetadata = WebPMetadata(),
+        options: WebPLosslessEncodingOptions = WebPLosslessEncodingOptions()
     ) throws(WebPError) -> [UInt8] {
         try pixels.withElementSpan { (span) throws(WebPError) in
             try encodeLossless(
                 span,
                 width: width,
                 height: height,
-                bytesPerRow: width &* format.bytesPerPixel,
-                format: format,
+                bytesPerRow: width &* pixelFormat.bytesPerPixel,
+                pixelFormat: pixelFormat,
+                metadata: metadata,
                 options: options
             )
         }
@@ -74,13 +81,16 @@ public enum WebPEncoder {
     ///
     /// - Parameters:
     ///   - image: The image to encode. Its alpha must be straight.
+    ///   - metadata: The color profile and metadata to store in the file, unchanged. An empty
+    ///     payload is not stored, so the file reads back as if it were `nil`.
     ///   - options: The options for encoding.
     /// - Returns: The contents of the WebP file.
     /// - Throws: A `WebPError` if the image has premultiplied alpha or an invalid size, or the
     ///   metadata is too large for a WebP file.
     public static func encodeLossless(
         _ image: WebPImage,
-        options: WebPEncodingOptions = WebPEncodingOptions()
+        metadata: WebPMetadata = WebPMetadata(),
+        options: WebPLosslessEncodingOptions = WebPLosslessEncodingOptions()
     ) throws(WebPError) -> [UInt8] {
         guard image.alphaMode == .straight else {
             throw WebPError(.premultipliedImage)
@@ -91,7 +101,8 @@ public enum WebPEncoder {
                 width: image.width,
                 height: image.height,
                 bytesPerRow: image.bytesPerRow,
-                format: image.pixelFormat,
+                pixelFormat: image.pixelFormat,
+                metadata: metadata,
                 options: options
             )
         }

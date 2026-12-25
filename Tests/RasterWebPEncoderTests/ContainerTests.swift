@@ -44,8 +44,7 @@ struct ContainerTests {
         for (width, height, pixels) in [
             (7, 5, TestImage.gradient(width: 7, height: 5)), (6, 4, TestImage.solid(width: 6, height: 4)),
         ] {
-            let options = WebPEncodingOptions(metadata: metadata)
-            let file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
+            let file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, metadata: metadata)
 
             #expect(try WebPMetadata(parsing: file) == metadata)
             #expect(try WebPDecoder.decode(file).pixels == pixels)
@@ -83,18 +82,18 @@ struct ContainerTests {
 
     @Test("The alpha flag follows the pixels")
     func alphaFlag() throws {
-        let options = WebPEncodingOptions(metadata: WebPMetadata(exif: [1, 2]))
+        let metadata = WebPMetadata(exif: [1, 2])
         let opaque = try WebPEncoder.encodeLossless(
             TestImage.solid(width: 4, height: 4),
             width: 4,
             height: 4,
-            options: options
+            metadata: metadata
         )
         let transparent = try WebPEncoder.encodeLossless(
             TestImage.gradient(width: 4, height: 4),
             width: 4,
             height: 4,
-            options: options
+            metadata: metadata
         )
         #expect(opaque[20] & 0x10 == 0)
         #expect(transparent[20] & 0x10 != 0)
@@ -102,12 +101,11 @@ struct ContainerTests {
 
     @Test("Empty payloads are not stored")
     func emptyPayloads() throws {
-        let options = WebPEncodingOptions(metadata: WebPMetadata(iccProfile: [], exif: [], xmp: []))
         let file = try WebPEncoder.encodeLossless(
             TestImage.gradient(width: 5, height: 3),
             width: 5,
             height: 3,
-            options: options
+            metadata: WebPMetadata(iccProfile: [], exif: [], xmp: [])
         )
         #expect(Self.chunks(of: file).map(\.fourCC) == ["VP8L"])
         #expect(try WebPMetadata(parsing: file) == WebPMetadata())
@@ -127,7 +125,7 @@ struct ContainerTests {
     )
     func transparentColor(effort: WebPEncodingEffort) throws {
         let pixels = TestImage.icon(width: 48, height: 40, seed: 12)
-        var options = WebPEncodingOptions(effort: effort)
+        var options = WebPLosslessEncodingOptions(effort: effort)
         let kept = try WebPEncoder.encodeLossless(pixels, width: 48, height: 40, options: options)
         #expect(try WebPDecoder.decode(kept).pixels == pixels)
 
@@ -151,7 +149,7 @@ struct ContainerTests {
                     opaque,
                     width: 20,
                     height: 10,
-                    options: WebPEncodingOptions(effort: effort)
+                    options: WebPLosslessEncodingOptions(effort: effort)
                 )
         )
     }

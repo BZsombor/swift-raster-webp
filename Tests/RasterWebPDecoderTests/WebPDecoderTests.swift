@@ -106,10 +106,10 @@ struct WebPDecoderTests {
 
             let info = try bytes.withUnsafeBufferPointer { input in
                 try output.withUnsafeMutableBufferPointer { buffer in
-                    let target = UnsafeMutableBufferPointer(rebasing: buffer[offset...])
+                    var target = UnsafeMutableBufferPointer(rebasing: buffer[offset...]).mutableSpan
                     return try WebPDecoder.decode(
                         input.span,
-                        into: target.mutableSpan,
+                        into: &target,
                         bytesPerRow: bytesPerRow,
                         options: options
                     )
@@ -134,8 +134,9 @@ struct WebPDecoderTests {
         var failure: WebPError?
         PackageResources.gradient_webp.withUnsafeBufferPointer { input in
             output.withUnsafeMutableBufferPointer { buffer in
+                var target = buffer.mutableSpan
                 do throws(WebPError) {
-                    try WebPDecoder.decode(input.span, into: buffer.mutableSpan, bytesPerRow: bytesPerRow)
+                    try WebPDecoder.decode(input.span, into: &target, bytesPerRow: bytesPerRow)
                 } catch {
                     failure = error
                 }

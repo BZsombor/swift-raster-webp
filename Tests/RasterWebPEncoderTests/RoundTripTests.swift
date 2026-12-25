@@ -28,7 +28,7 @@ struct RoundTripTests {
     @Test("Every image decodes to its pixels", arguments: images.indices, efforts.indices)
     func roundTrip(image index: Int, effort: Int) throws {
         let image = Self.images[index]
-        var options = WebPEncodingOptions()
+        var options = WebPLosslessEncodingOptions()
         options.effort = Self.efforts[effort]
         let file = try WebPEncoder.encodeLossless(
             image.pixels,
@@ -59,7 +59,7 @@ struct RoundTripTests {
         efforts.indices
     )
     func formats(_ format: WebPPixelFormat, effort: Int) throws {
-        var options = WebPEncodingOptions()
+        var options = WebPLosslessEncodingOptions()
         options.effort = Self.efforts[effort]
         let width = 13
         let height = 7
@@ -89,7 +89,7 @@ struct RoundTripTests {
                 width: width,
                 height: height,
                 bytesPerRow: width * format.bytesPerPixel + 5,
-                format: format,
+                pixelFormat: format,
                 options: options
             )
         }

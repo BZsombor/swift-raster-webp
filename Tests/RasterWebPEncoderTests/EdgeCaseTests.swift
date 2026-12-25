@@ -10,7 +10,7 @@ struct EdgeCaseTests {
             pixels,
             width: width,
             height: height,
-            options: WebPEncodingOptions(effort: effort)
+            options: WebPLosslessEncodingOptions(effort: effort)
         )
         let decoded = try WebPDecoder.decode(file)
         #expect(decoded.width == width && decoded.height == height)
@@ -51,7 +51,7 @@ struct EdgeCaseTests {
         try Self.roundTrip(colored, width: 30, height: 20, effort: effort)
         try Self.roundTrip([UInt8](repeating: 0, count: 30 * 20 * 4), width: 30, height: 20, effort: effort)
 
-        let options = WebPEncodingOptions(effort: effort, preservesTransparentColor: false)
+        let options = WebPLosslessEncodingOptions(effort: effort, preservesTransparentColor: false)
         let file = try WebPEncoder.encodeLossless(colored, width: 30, height: 20, options: options)
         #expect(try WebPDecoder.decode(file).pixels == [UInt8](repeating: 0, count: 30 * 20 * 4))
     }

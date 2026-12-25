@@ -59,7 +59,7 @@ struct BackwardReferenceTests {
         let rows = (0..<period).map { _ in (0..<width * 4).map { _ in generator.byte() } }
         let pixels = (0..<height).flatMap { rows[$0 % period] }
 
-        var options = WebPEncodingOptions()
+        var options = WebPLosslessEncodingOptions()
         options.effort = .fast
         let file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
         #expect(try WebPDecoder.decode(file).pixels == pixels)

@@ -13,14 +13,15 @@ enum LosslessEncoder {
     /// transforms.
     static func encode(
         _ image: inout ARGBImage,
-        options: WebPEncodingOptions,
+        metadata: WebPMetadata,
+        options: WebPLosslessEncodingOptions,
         reload: (inout ARGBImage) -> Void
     ) throws(WebPError) -> [UInt8] {
         let container = try RIFFWriter(
             width: image.width,
             height: image.height,
             hasAlpha: image.hasAlpha,
-            metadata: options.metadata
+            metadata: metadata
         )
         let configuration = Configuration(options.effort)
         var choice: TransformChoice

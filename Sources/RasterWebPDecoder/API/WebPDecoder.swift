@@ -52,20 +52,9 @@ public enum WebPDecoder {
     @discardableResult
     public static func decode(
         _ bytes: Span<UInt8>,
-        into output: consuming MutableSpan<UInt8>,
-        bytesPerRow: Int,
-        options: WebPDecodingOptions = WebPDecodingOptions()
-    ) throws(WebPError) -> WebPImageInfo {
-        var output = output
-        return try decode(bytes, into: &output, bytesPerRow: bytesPerRow, options: options)
-    }
-
-    /// Decodes a complete WebP file into memory that the caller provides.
-    static func decode(
-        _ bytes: Span<UInt8>,
         into output: inout MutableSpan<UInt8>,
         bytesPerRow: Int,
-        options: WebPDecodingOptions
+        options: WebPDecodingOptions = WebPDecodingOptions()
     ) throws(WebPError) -> WebPImageInfo {
         let source = try DecodingSource(bytes, limits: options.limits)
         try validate(&output, bytesPerRow: bytesPerRow, width: source.width, height: source.height, options: options)

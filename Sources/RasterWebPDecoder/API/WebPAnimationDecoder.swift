@@ -5,11 +5,11 @@ public struct WebPFrameTiming: Hashable, Sendable {
     /// The index of the frame, starting from 0.
     public let index: Int
 
-    /// The time at which the frame starts, in milliseconds from the start of the animation.
-    public let timestamp: Int
+    /// The time at which the frame starts, from the start of the animation.
+    public let timestamp: Duration
 
-    /// How long the frame is shown, in milliseconds, as stored in the file.
-    public let duration: Int
+    /// How long the frame is shown. Files store whole milliseconds.
+    public let duration: Duration
 }
 
 /// A frame of an animation, composited onto the whole canvas.
@@ -20,18 +20,18 @@ public struct WebPAnimationFrame: Hashable, Sendable {
     /// The index of the frame, starting from 0.
     public let index: Int
 
-    /// The time at which the frame starts, in milliseconds from the start of the animation.
-    public let timestamp: Int
+    /// The time at which the frame starts, from the start of the animation.
+    public let timestamp: Duration
 
-    /// How long the frame is shown, in milliseconds, as stored in the file.
-    public let duration: Int
+    /// How long the frame is shown. Files store whole milliseconds.
+    public let duration: Duration
 }
 
 /// Decodes the frames of an animated WebP file, one after another.
 ///
 /// Each frame is drawn on a canvas that starts transparent, with the blending and disposal that
 /// the file specifies, and the decoder returns the whole canvas. A still image decodes as an
-/// animation of one frame whose duration is 0.
+/// animation of one frame whose duration is zero.
 ///
 /// ```swift
 /// var decoder = try WebPAnimationDecoder(bytes)
@@ -55,7 +55,7 @@ public struct WebPAnimationDecoder: Sendable {
     private var compositor: FrameCompositor
     private var canvas: [UInt32] = []
     private var nextIndex = 0
-    private var nextTimestamp = 0
+    private var nextTimestamp = Duration.zero
     private var failure: WebPError?
 
     /// Creates a decoder for a complete WebP file.
@@ -123,7 +123,7 @@ public struct WebPAnimationDecoder: Sendable {
                 failure = error
                 throw error
             }
-            return WebPAnimationFrame(image: image, index: 0, timestamp: 0, duration: 0)
+            return WebPAnimationFrame(image: image, index: 0, timestamp: .zero, duration: .zero)
         }
 
         guard let timing = try advance(returnsImage: true) else {
@@ -175,7 +175,7 @@ public struct WebPAnimationDecoder: Sendable {
                 failure = error
                 throw error
             }
-            return WebPFrameTiming(index: 0, timestamp: 0, duration: 0)
+            return WebPFrameTiming(index: 0, timestamp: .zero, duration: .zero)
         }
 
         guard let timing = try advance(returnsImage: false) else {
@@ -205,7 +205,7 @@ public struct WebPAnimationDecoder: Sendable {
     public mutating func reset() {
         reader = firstFrame
         nextIndex = 0
-        nextTimestamp = 0
+        nextTimestamp = .zero
         failure = nil
         compositor.reset()
         canvas.withMutableElementSpan { pixels in
@@ -252,7 +252,7 @@ public struct WebPAnimationDecoder: Sendable {
         let limit = options.limits.maximumMemoryByteCount
         let pixelCount = canvas.count * (returnsImage ? 2 : 1)
         do throws(WebPError) {
-            let duration = try bytes.withElementSpan { (span) throws(WebPError) -> Int? in
+            let duration = try bytes.withElementSpan { (span) throws(WebPError) -> Duration? in
                 guard let frame = try reader?.next(in: span) else {
                     return nil
                 }

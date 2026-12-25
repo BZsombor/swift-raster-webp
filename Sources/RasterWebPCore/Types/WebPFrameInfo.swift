@@ -10,7 +10,7 @@ public enum WebPFrameBlending: Hashable, Sendable {
 /// What happens to the area of a frame before the next frame is drawn.
 public enum WebPFrameDisposal: Hashable, Sendable {
     /// The canvas keeps the frame.
-    case none
+    case keep
 
     /// The area of the frame becomes transparent.
     case background
@@ -30,8 +30,8 @@ public struct WebPFrameInfo: Hashable, Sendable {
     /// The height of the frame in pixels.
     public let height: Int
 
-    /// How long the frame is shown, in milliseconds, as stored in the file.
-    public let duration: Int
+    /// How long the frame is shown. Files store whole milliseconds.
+    public let duration: Duration
 
     /// How the frame is combined with the canvas.
     public let blending: WebPFrameBlending
@@ -54,9 +54,9 @@ extension WebPFrameInfo {
             y: 0,
             width: info.width,
             height: info.height,
-            duration: 0,
+            duration: .zero,
             blending: .overwrite,
-            disposal: .none,
+            disposal: .keep,
             compression: info.compression,
             hasAlpha: info.hasAlpha
         )

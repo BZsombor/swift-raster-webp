@@ -24,16 +24,10 @@ public struct WebPEncodingEffort: Hashable, Sendable {
     public static var best: WebPEncodingEffort { WebPEncodingEffort(.best) }
 }
 
-/// Settings that control how an image is encoded.
-public struct WebPEncodingOptions: Hashable, Sendable {
+/// Settings that control how an image is encoded as a lossless file.
+public struct WebPLosslessEncodingOptions: Hashable, Sendable {
     /// How much work the encoder does to make the file smaller.
     public var effort: WebPEncodingEffort
-
-    /// The color profile and metadata to store in the file.
-    ///
-    /// The file stores each payload unchanged, in the chunk of its kind. An empty payload is
-    /// not stored, so the file reads back as if it were `nil`.
-    public var metadata: WebPMetadata
 
     /// Whether the file keeps the color of fully transparent pixels.
     ///
@@ -43,13 +37,16 @@ public struct WebPEncodingOptions: Hashable, Sendable {
     public var preservesTransparentColor: Bool
 
     /// Creates encoding options.
+    ///
+    /// - Parameters:
+    ///   - effort: How much work the encoder does to make the file smaller.
+    ///   - preservesTransparentColor: Whether the file keeps the color of fully transparent
+    ///     pixels.
     public init(
         effort: WebPEncodingEffort = .balanced,
-        metadata: WebPMetadata = WebPMetadata(),
         preservesTransparentColor: Bool = true
     ) {
         self.effort = effort
-        self.metadata = metadata
         self.preservesTransparentColor = preservesTransparentColor
     }
 }
