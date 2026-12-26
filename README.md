@@ -125,7 +125,7 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 
 - Swift 6.3 or later
 - macOS 13, iOS 16, tvOS 16, watchOS 9 or visionOS 1 on Apple platforms
-- Linux, Windows, Android and WebAssembly are supported targets
+- Linux, Windows, Android or WebAssembly, which CI also builds for
 
 ## Implementation
 
@@ -138,3 +138,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues as describ
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+This is a free open source project, provided as is, without warranty, support or liability of any kind, as sections 7 and 8 of the license describe.

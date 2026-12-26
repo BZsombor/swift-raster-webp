@@ -1,5 +1,3 @@
 # Code of Conduct
 
-This project follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
-
-Please report unacceptable behavior privately to the project maintainer through their GitHub profile.
+Please be respectful and constructive. Comments, issues and pull requests that are not may be removed, and accounts may be blocked.
