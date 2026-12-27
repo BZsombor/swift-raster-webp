@@ -25,9 +25,16 @@ The decoder handles lossless (VP8L) and lossy (VP8) images, transparency and ani
 
 Decoded images are `WebPImage` values, with a `WebPPixelFormat` and a `WebPAlphaMode` from RasterWebPCore, which this module re-exports.
 
-Every input is treated as untrusted. Invalid data produces a `WebPError`, and ``WebPDecodingLimits`` restricts the resources that a file can use.
+Every input is treated as untrusted. Invalid data produces a `WebPError`, and ``WebPDecodingLimits`` restricts the resources that a file can use. <doc:DecodingUntrustedFiles> explains how to choose the limits.
 
 ## Topics
+
+### Guides
+
+- <doc:DecodingImages>
+- <doc:DecodingAnimations>
+- <doc:DecodingUntrustedFiles>
+- <doc:MigratingFromLibwebp>
 
 ### Decoding
 

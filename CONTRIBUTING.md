@@ -20,7 +20,7 @@ swift test
 Check the formatting before opening a pull request:
 
 ```bash
-swift format lint --strict --recursive Package.swift Sources Tests
+swift format lint --strict --recursive Package.swift Sources Tests Examples/Package.swift Examples/Sources
 ```
 
 ## Project rules
@@ -29,6 +29,7 @@ swift format lint --strict --recursive Package.swift Sources Tests
 - Implement features from RFC 9649 and RFC 6386. Other implementations, such as libwebp and image-webp, are references only: you can learn from them and compare results, but do not copy, translate or port their code. See [ADR 0003](docs/adr/0003-implementation-sources.md).
 - Every parser and decoder must treat its input as untrusted.
 - Each use of `unsafe` needs a comment that proves its invariant and an entry in [docs/unsafe-audit.md](docs/unsafe-audit.md).
+- Swift code in the README, the documentation and `SECURITY.md` needs a copy in `Tests/DocumentationTests`, so that it compiles. A test finds missing copies.
 - Performance changes need a benchmark result in the pull request.
 
 ## Maintainer tools

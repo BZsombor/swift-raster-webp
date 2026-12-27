@@ -13,6 +13,18 @@ import RasterWebPCoreGraphics
 let image = try WebPDecoder.decodeCGImage(bytes)
 ```
 
+Show it in SwiftUI, with a scale of 1 to use one point per pixel:
+
+```swift
+struct WebPView: View {
+    let image: CGImage
+
+    var body: some View {
+        Image(decorative: image, scale: 1)
+    }
+}
+```
+
 Create the images of an animation. Premultiplied BGRA is the format that CoreGraphics draws without converting it:
 
 ```swift
@@ -36,3 +48,18 @@ Images with eight bits per component, RGB colors and no premultiplied alpha are 
 The EXIF orientation of a file is not applied to the image. `WebPMetadata` returns the EXIF metadata.
 
 On platforms without CoreGraphics, this module is empty.
+
+## Topics
+
+### Decoding
+
+- ``RasterWebPDecoder/WebPDecoder``
+
+### Converting decoded images
+
+- ``RasterWebPCore/WebPImage``
+- ``RasterWebPCore/WebPMetadata``
+
+### Encoding
+
+- ``RasterWebPEncoder/WebPEncoder``
