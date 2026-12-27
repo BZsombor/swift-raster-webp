@@ -62,6 +62,29 @@ struct BoolDecoder {
         read(128, input)
     }
 
+    /// Reads a sign flag and returns `magnitude`, negated if the flag is set.
+    ///
+    /// This is ``readFlag(_:)`` without a branch. The signs of coefficients are close to random,
+    /// so a branch would be mispredicted half of the time.
+    @inline(always)
+    mutating func readSign(of magnitude: Int32, _ input: Span<UInt8>) -> Int32 {
+        if windowShift < 0 {
+            refill(input)
+        }
+        let scaledSplit = UInt64(rangeMinusOne &>> 1 &+ 1) &<< UInt64(truncatingIfNeeded: windowShift)
+        let isZero = value.subtractingReportingOverflow(scaledSplit).overflow
+        let bit: UInt32 = isZero ? 0 : 1
+        value &-= scaledSplit & (0 &- UInt64(bit))
+        // A one leaves `range - split` and a zero leaves `split`. With even probability, both are
+        // half of the range, rounded down for a one.
+        let range = (rangeMinusOne &- bit) &>> 1 &+ 1
+        let shift = range.leadingZeroBitCount &- 24
+        rangeMinusOne = range &<< UInt32(truncatingIfNeeded: shift) &- 1
+        windowShift &-= shift
+        let mask = 0 &- Int32(bitPattern: bit)
+        return (magnitude ^ mask) &- mask
+    }
+
     /// Reads an unsigned number of `count` bits, most significant bit first.
     mutating func readLiteral(_ count: Int, _ input: Span<UInt8>) -> Int {
         var result = 0
