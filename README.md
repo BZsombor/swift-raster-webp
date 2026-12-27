@@ -4,8 +4,13 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
-> [!IMPORTANT]
-> **Early development.** The package decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images; lossy and animation encoding are not supported yet.
+It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images. Lossy and animation encoding are not supported.
+
+## Requirements
+
+- Swift 6.3 or later
+- macOS 13, iOS 16, tvOS 16, watchOS 9 or visionOS 1 on Apple platforms
+- Linux, Windows, Android or WebAssembly, which CI also builds for
 
 ## Usage
 
@@ -18,6 +23,8 @@ Add the package to your `Package.swift`:
 ```swift
 .product(name: "RasterWebP", package: "swift-raster-webp")
 ```
+
+An application that only decodes can use the `RasterWebPDecoder` product instead, which leaves the encoder out of the binary.
 
 Decode an image:
 
@@ -61,7 +68,10 @@ Choose the effort, store a color profile and metadata, or encode a decoded image
 
 ```swift
 let file = try WebPEncoder.encodeLossless(
-    pixels, width: 640, height: 480, pixelFormat: .bgra8,
+    pixels,
+    width: 640,
+    height: 480,
+    pixelFormat: .bgra8,
     metadata: WebPMetadata(iccProfile: profile, exif: exif),
     options: WebPLosslessEncodingOptions(effort: .best)    // .fast, .balanced (default) or .best
 )
@@ -75,7 +85,7 @@ let info = try WebPImageInfo(parsing: bytes)
 print(info.width, info.height, info.compression, info.hasAlpha, info.isAnimated)
 
 let metadata = try WebPMetadata(parsing: bytes)
-print(metadata.iccProfile?.count, metadata.exif?.count, metadata.xmp?.count)
+print(metadata.iccProfile?.count ?? 0, metadata.exif?.count ?? 0, metadata.xmp?.count ?? 0)
 ```
 
 On Apple platforms, the separate `RasterWebPCoreGraphics` product converts to and from `CGImage`, with the color space of the file:
@@ -86,6 +96,14 @@ import RasterWebPCoreGraphics
 let image = try WebPDecoder.decodeCGImage(bytes)
 let file = try WebPEncoder.encodeLossless(image)
 ```
+
+## Guides
+
+- [Decoding images](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingImages.md): output formats, Foundation's `Data`, your own memory, and how much memory decoding needs
+- [Decoding animations](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingAnimations.md): playing, repeating and reusing memory
+- [Decoding untrusted files](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingUntrustedFiles.md): limits, errors and metadata
+- [Migrating from libwebp](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/MigratingFromLibwebp.md): counterparts, differences and missing features
+- [Example](Examples/README.md): a command-line program that prints the properties of WebP files
 
 ## Performance
 
@@ -131,12 +149,6 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 - [ ] The 1.0 release
 - [ ] Lossy and animation encoding
 
-## Requirements
-
-- Swift 6.3 or later
-- macOS 13, iOS 16, tvOS 16, watchOS 9 or visionOS 1 on Apple platforms
-- Linux, Windows, Android or WebAssembly, which CI also builds for
-
 ## Implementation
 
 The code is written from the WebP specifications, [RFC 9649](https://www.rfc-editor.org/rfc/rfc9649.html) and [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386.html). Libraries in other languages serve only as references for comparing approaches and verifying results. No code is copied or ported from them.
@@ -148,5 +160,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues as describ
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+### Patents
+
+The Apache License 2.0 grants rights only from the contributors to this project. Others may hold patents on the video format VP8, which lossy WebP images use:
+
+- Google publishes a [patent license](https://www.webmproject.org/license/bitstream/) for implementations of the WebM specifications, which include VP8. It covers Google's own patents.
+- The [VP8 cross-license](https://www.webmproject.org/cross-license/vp8/faq/) covers patents of further companies. Each organization accepts it for itself.
+
+The patent terms on these pages do not mention WebP by name, nor its lossless format VP8L. This project does not assess whether you need either license. This section is not legal advice.
+
+### No warranty
 
 This is a free open source project, provided as is, without warranty, support or liability of any kind, as sections 7 and 8 of the license describe.

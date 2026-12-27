@@ -1,0 +1,50 @@
+import RasterWebP
+import Testing
+
+@Suite("Encoding snippets")
+struct EncodingSnippets {
+    private let bytes = file
+    private let pixels = pixelsOf640x480
+    private let profile: [UInt8] = [1, 2, 3]
+    private let exif: [UInt8] = [4, 5]
+
+    @Test func encode() throws {
+        let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480)  // RGBA by default
+        #expect(try WebPDecoder.decode(file).pixels == pixels)
+    }
+
+    @Test func encodeInDocumentation() throws {
+        let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480)
+        #expect(try WebPDecoder.decode(file).pixels == pixels)
+    }
+
+    @Test func metadata() throws {
+        let file = try WebPEncoder.encodeLossless(
+            pixels,
+            width: 640,
+            height: 480,
+            metadata: WebPMetadata(iccProfile: profile, exif: exif),
+            options: WebPLosslessEncodingOptions(effort: .best)
+        )
+        #expect(try WebPMetadata(parsing: file).exif == exif)
+    }
+
+    @Test func formatMetadataAndEffort() throws {
+        let file = try WebPEncoder.encodeLossless(
+            pixels,
+            width: 640,
+            height: 480,
+            pixelFormat: .bgra8,
+            metadata: WebPMetadata(iccProfile: profile, exif: exif),
+            options: WebPLosslessEncodingOptions(effort: .best)  // .fast, .balanced (default) or .best
+        )
+        let again = try WebPEncoder.encodeLossless(try WebPDecoder.decode(bytes))
+        #expect(!file.isEmpty && !again.isEmpty)
+    }
+
+    @Test func transparentColor() throws {
+        let options = WebPLosslessEncodingOptions(preservesTransparentColor: false)
+        let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, options: options)
+        #expect(try WebPDecoder.decode(file).pixels == pixels)
+    }
+}

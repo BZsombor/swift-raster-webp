@@ -107,6 +107,14 @@ let package = Package(
             dependencies: ["RasterWebP", "RasterWebPCoreGraphics"]
         ),
         .testTarget(
+            name: "DocumentationTests",
+            dependencies: ["RasterWebP", "RasterWebPCoreGraphics"],
+            resources: [
+                .embedInCode("Fixtures/animation.webp"),
+                .embedInCode("Fixtures/repeating.webp"),
+            ]
+        ),
+        .testTarget(
             name: "ConformanceTests",
             dependencies: ["RasterWebP", "RasterWebPCore", "RasterWebPDecoder"],
             resources: [
