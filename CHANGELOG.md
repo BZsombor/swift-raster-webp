@@ -4,6 +4,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - Lossless (VP8L) encoding with `WebPEncoder.encodeLossless`, from RGBA, BGRA, RGB or BGR pixels, with or without row padding, or from a decoded `WebPImage`. The same input gives the same file on every platform.
@@ -51,7 +53,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 - RIFF container parsing.
 - `WebPImageInfo` for reading image properties without decoding pixels.
 
-[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.0
 [0.4.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.4.0
 [0.3.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.3.0
 [0.2.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.2.0
