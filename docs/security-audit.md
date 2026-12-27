@@ -11,7 +11,7 @@ Fuzzing searches for bugs. This audit checks the reasoning: all code that handle
 | 1 | The lookup tables of the prefix codes grew by doubling, but only their entries counted toward `maximumMemoryByteCount`. | A 6 MB file reached 150 MiB with a limit of 60 MiB. | Fixed. Growth is reserved before it happens, including the old storage that is copied. |
 | 2 | The row buffers of the lossy decoder were not counted completely. | At most 100 KB for the widest image. | Fixed. |
 | 3 | `WebPAnimationDecoder` reported the error of a damaged still image once and then returned `nil`, as if the image had ended. | A caller that retries could take a damaged file for a complete one. | Fixed. The error stays until `reset()`, as documented. |
-| 4 | `maximumAnimationPixelCount` counts the pixels of the frames, not of the canvas that every call returns. | A 3 MB file with 65,536 frames of one pixel on a canvas of 256 megapixels takes about 0.1 seconds per frame, or almost two hours in total. | Fixed. Every frame counts for at least 1/16 of the canvas, so the default limits reject this file. |
+| 4 | `maximumAnimationPixelCount` counts the pixels of the frames, not of the canvas that every call returns. | A 3 MB file with 65,536 frames of one pixel on a canvas of 256 megapixels takes about 0.1 seconds per frame, or almost two hours in total. | Fixed. Every frame counts for at least 1/16 of the canvas, so the default limits reject this file. The first fix had no effect with the default limit on 32-bit platforms, which the WebAssembly tests in CI found. |
 
 An earlier review found that the animation decoder did not count two of its buffers, which is fixed as well. No finding allows access to memory outside a buffer.
 
