@@ -20,6 +20,16 @@ jobs:
           swift format lint --strict --recursive
           Package.swift Sources Tests Tools/Package.swift Tools/Sources
           Benchmarks/Package.swift Benchmarks/Benchmarks Benchmarks/Comparison/swift Fuzz/Sources
+          Examples/Package.swift Examples/Sources
+
+  example:
+    name: Example
+    runs-on: ubuntu-24.04
+    container: swift:6.4-noble
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Build and run the example
+        run: swift run --package-path Examples webp-info --decode Tests/DocumentationTests/Fixtures/*.webp
 
   api-breakage:
     name: API compatibility
