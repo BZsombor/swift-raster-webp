@@ -103,7 +103,7 @@ extension WebPImageInfo {
         var metadata = MetadataLocations()
         var parameters: AnimationParameters?
         var frameCount = 0
-        var animationPixelCount = 0
+        var animationPixelCount: UInt64 = 0
         let smallestFrameCost = area(canvas.width, canvas.height) / 16
         var compression: WebPCompression?
         var hasAlpha = canvas.declaresAlpha
@@ -126,9 +126,8 @@ extension WebPImageInfo {
                     bytes: bytes
                 )
                 frameCount += 1
-                animationPixelCount = animationPixelCount.saturatingAdd(
-                    max(area(frame.info.width, frame.info.height), smallestFrameCost)
-                )
+                // A file has fewer than 2^28 frames of at most 2^32 pixels.
+                animationPixelCount += max(area(frame.info.width, frame.info.height), smallestFrameCost)
                 hasAlpha = hasAlpha || frame.info.hasAlpha
                 compression = compression.merged(with: frame.info.compression)
             default:
@@ -167,17 +166,9 @@ extension WebPImageInfo {
     }
 }
 
-/// Returns `width * height`, or `Int.max` where that does not fit, as on 32-bit platforms.
-func area(_ width: Int, _ height: Int) -> Int {
-    let (product, overflow) = width.multipliedReportingOverflow(by: height)
-    return overflow ? Int.max : product
-}
-
-extension Int {
-    fileprivate func saturatingAdd(_ other: Int) -> Int {
-        let (sum, overflow) = addingReportingOverflow(other)
-        return overflow ? Int.max : sum
-    }
+/// Returns `width * height` for dimensions from a file, which have at most 24 bits.
+func area(_ width: Int, _ height: Int) -> UInt64 {
+    UInt64(width) * UInt64(height)
 }
 
 extension Optional<WebPCompression> {

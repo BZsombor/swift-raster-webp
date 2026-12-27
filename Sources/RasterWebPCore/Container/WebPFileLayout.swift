@@ -15,11 +15,12 @@ package struct WebPFileLayout {
     /// A reader positioned before the first frame, or `nil` for a still image.
     package let frames: AnimationFrameReader?
 
-    /// The number of pixels in all frames together, or `Int.max` if that does not fit in `Int`.
+    /// The number of pixels in all frames together.
     ///
     /// Each frame counts for at least 1/16 of the canvas, because the decoder returns the whole
-    /// canvas for every frame.
-    package let animationPixelCount: Int
+    /// canvas for every frame. The count has 64 bits on every platform: it cannot overflow, and a
+    /// total beyond `Int.max` exceeds every limit on 32-bit platforms too.
+    package let animationPixelCount: UInt64
 
     init(
         info: WebPImageInfo,
@@ -27,7 +28,7 @@ package struct WebPFileLayout {
         alphaPayload: Range<Int>? = nil,
         metadata: MetadataLocations = MetadataLocations(),
         frames: AnimationFrameReader? = nil,
-        animationPixelCount: Int? = nil
+        animationPixelCount: UInt64? = nil
     ) {
         self.info = info
         self.imagePayload = imagePayload
