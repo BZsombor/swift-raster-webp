@@ -4,6 +4,15 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Fixed
+
+- `maximumMemoryByteCount` now also counts the image that `WebPAnimationDecoder` returns and the buffer it keeps between frames, the growing tables of lossless images, and the row buffers of lossy images. A crafted file could use about 2.5 times the limit.
+- `WebPAnimationDecoder` throws the error of a damaged still image again on later calls, until `reset()`, instead of returning `nil`.
+
+### Changed
+
+- Each frame of an animation counts for at least 1/16 of the canvas toward `maximumAnimationPixelCount`, because every call returns the whole canvas. A file with many tiny frames on a huge canvas could take hours with the default limits.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added
