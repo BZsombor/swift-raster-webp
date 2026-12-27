@@ -116,6 +116,25 @@ struct BoolDecoderTests {
         }
     }
 
+    @Test func signsMatchFlags() {
+        var generator = SplitMix64(state: 128)
+        for byteCount in 0..<200 {
+            let bytes = (0..<byteCount).map { _ in UInt8(truncatingIfNeeded: generator.next()) }
+            bytes.withElementSpan { input in
+                var flags = BoolDecoder(range: 0..<input.count)
+                var signs = flags
+                // Reads past the end too, and other probabilities between the signs give every range.
+                for magnitude in 1...Int32(byteCount * 8 + 40) {
+                    let expected = flags.readFlag(input) ? -magnitude : magnitude
+                    #expect(signs.readSign(of: magnitude, input) == expected)
+                    let probability = UInt32(1 + generator.next(below: 255))
+                    #expect(flags.read(probability, input) == signs.read(probability, input))
+                    #expect(flags.isPastEnd == signs.isPastEnd)
+                }
+            }
+        }
+    }
+
     @Test func readingFarPastTheEndIsReported() {
         let bytes: [UInt8] = [0x12, 0x34, 0x56]
         bytes.withElementSpan { input in

@@ -631,9 +631,7 @@ struct LossyDecoder {
                 value = readLargeToken(&decoder, input, probabilities, node)
                 nextContext = 22
             }
-            if decoder.readFlag(input) {
-                value = 0 &- value
-            }
+            value = decoder.readSign(of: value, input)
             let factor = position > 0 ? acFactor : dcFactor
             coefficients[base &+ zigzag[position]] = Int16(truncatingIfNeeded: value &* factor)
 
