@@ -20,6 +20,9 @@ let package = Package(
     ],
     products: [
         .library(name: "RasterWebP", targets: ["RasterWebP"]),
+        // The other modules re-export RasterWebPCore. It is a product so that the API check, which
+        // compares only products, covers it.
+        .library(name: "RasterWebPCore", targets: ["RasterWebPCore"]),
         .library(name: "RasterWebPDecoder", targets: ["RasterWebPDecoder"]),
         .library(name: "RasterWebPEncoder", targets: ["RasterWebPEncoder"]),
         .library(name: "RasterWebPCoreGraphics", targets: ["RasterWebPCoreGraphics"]),

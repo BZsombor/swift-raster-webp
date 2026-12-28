@@ -30,7 +30,7 @@ The linker did not remove the unused public code from the combined module.
 - Keep `RasterWebPCore`, a decoder module and an encoder module separate. The decoder and encoder targets are added with their milestones.
 - `RasterWebP` re-exports the other modules for convenience.
 - Hot loops stay inside one module, together with the primitives they call.
-- `RasterWebPCore` holds what the decoder and the encoder share outside hot loops: public types such as `WebPPixelFormat` and `WebPImage`, and constant tables of the formats. Both codec modules re-export it.
+- `RasterWebPCore` holds what the decoder and the encoder share outside hot loops: public types such as `WebPPixelFormat` and `WebPImage`, and constant tables of the formats. Both codec modules re-export it. It is a product of the package only because SwiftPM's API check compares products.
 
 ## Shared primitives
 
