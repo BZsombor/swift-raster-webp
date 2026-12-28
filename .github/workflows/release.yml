@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]*"]
+
+permissions: {}
+
+jobs:
+  release:
+    name: Check and publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a commit of main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Compare the version with the changelog and the README
+        run: ./Scripts/check-release.sh "${VERSION}" "${RUNNER_TEMP}/notes.md"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          if [[ "${VERSION}" == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "${VERSION}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
+            --title "swift-raster-webp ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" "${options[@]}"

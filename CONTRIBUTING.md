@@ -23,6 +23,12 @@ Check the formatting before opening a pull request:
 swift format lint --strict --recursive Package.swift Sources Tests Examples/Package.swift Examples/Sources
 ```
 
+Check the public API for breaking changes, on macOS if you can, so that the CoreGraphics module is included:
+
+```bash
+./Scripts/check-api.sh origin/main
+```
+
 ## Project rules
 
 - The library has no external dependencies and does not import Foundation.
@@ -95,6 +101,8 @@ Run the benchmarks:
 ```bash
 cd Benchmarks && BENCHMARK_DISABLE_JEMALLOC=true swift package --disable-sandbox --allow-writing-to-package-directory benchmark
 ```
+
+The steps of a release are in [docs/releasing.md](docs/releasing.md).
 
 ## License
 
