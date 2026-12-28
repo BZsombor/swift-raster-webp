@@ -95,4 +95,4 @@ The package is distributed as source and does not aim for binary compatibility.
 
 - Users of 0.5.0 must adapt their code once. All six changes ship together in 1.0.0-rc.1.
 - The compiler reports every change, with one exception: text made by interpolating a time changes from `40` to `0.04 seconds`.
-- When the changes are merged, the API compatibility check in CI fails on breaking changes again.
+- From the first 1.0 tag on, release candidates included, the API compatibility check in CI fails on breaking changes. It compares only products, so `RasterWebPCore` is a product too.
