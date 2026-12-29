@@ -5,7 +5,7 @@ import Testing
 @testable import RasterWebPDecoder
 
 /// Inputs of the kinds that caused vulnerabilities in other WebP decoders, and the findings of
-/// this package's own audit.
+/// this package's own audit (`docs/security-audit.md`).
 @Suite("Security regressions")
 struct SecurityRegressionTests {
     /// The code lengths of a chain: lengths 1, 2, 3 and so on. Without `isComplete`, the last
