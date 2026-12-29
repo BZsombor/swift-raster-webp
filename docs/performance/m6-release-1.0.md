@@ -34,12 +34,12 @@ Peak memory of one decode beyond the file and the decoded pixels, for the same p
 
 ## Binary size
 
-Added to a stripped macOS program for arm64 that only prints a number:
+Added to a stripped program for arm64 that only prints a number. The Linux programs were built on 2026-12-29 with Swift 6.3 and link the Swift runtime statically:
 
-| Program | Size added | Goal |
-|---|---:|---:|
-| Decodes, with the `RasterWebPDecoder` product | 198 KB | at most 400 KB |
-| Decodes and encodes, with the `RasterWebP` product | 350 KB | at most 800 KB |
+| Program | macOS | Linux | Goal |
+|---|---:|---:|---:|
+| Decodes, with the `RasterWebPDecoder` product | 198 KB | 268 KB | at most 400 KB |
+| Decodes and encodes, with the `RasterWebP` product | 350 KB | 460 KB | at most 800 KB |
 
 On macOS, a program that uses the `RasterWebP` product contains the encoder even if it only decodes. Applications that only decode save 152 KB with the `RasterWebPDecoder` product.
 
