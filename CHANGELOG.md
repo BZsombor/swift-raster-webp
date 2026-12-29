@@ -14,6 +14,7 @@ The API changed in six places. Code written for 0.5 must be adapted once; the co
 - `pixelFormat` defaults to `.rgba8` in the `Span` variant of `encodeLossless` too.
 - Guides for decoding images, animations and untrusted files, and for migrating from libwebp.
 - `Examples/webp-info`, a command-line program that prints the properties of WebP files.
+- `THIRD_PARTY_NOTICES.md`, with the BSD licenses of the tables that come from RFC 6386 and RFC 9649. Earlier versions lack these notices.
 
 ### Changed
 

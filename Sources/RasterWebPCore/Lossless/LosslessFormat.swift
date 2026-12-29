@@ -3,6 +3,9 @@
 // The pixel arithmetic of the transforms is not shared: called across the module boundary, it
 // made lossless decoding 11 to 19 percent slower, so each module keeps its own copy (ADR 0001).
 
+// The tables are Copyright (c) 2024 IETF Trust and the persons identified as authors of the code. All
+// rights reserved. Their Revised BSD License is in THIRD_PARTY_NOTICES.md.
+
 /// Constant tables of the VP8L format.
 package enum LosslessTables {
     /// The order in which the code lengths of the code length code are stored.
