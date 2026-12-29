@@ -4,6 +4,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-29
+
 ### Fixed
 
 - `maximumMemoryByteCount` now also counts the image that `WebPAnimationDecoder` returns and the buffer it keeps between frames, the growing tables of lossless images, and the row buffers of lossy images. A crafted file could use about 2.5 times the limit.
@@ -62,7 +64,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 - RIFF container parsing.
 - `WebPImageInfo` for reading image properties without decoding pixels.
 
-[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.1
 [0.5.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.0
 [0.4.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.4.0
 [0.3.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.3.0
