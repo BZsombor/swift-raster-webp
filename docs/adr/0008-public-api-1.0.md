@@ -41,7 +41,7 @@ The old names are not kept as deprecated aliases. The changelog lists the replac
 
 ## Clarified behavior
 
-- **`maximumMemoryByteCount`** covers everything that a decoding call allocates, including the pixels it returns, but not the file or memory that the caller provides. Until 0.5.0, `WebPAnimationDecoder` did not count the image that `nextFrame()` returns, nor the frame buffer that it keeps while later frames are drawn straight onto the canvas, so it could exceed the limit by the size of the canvas and of the largest frame. The security audit before 1.0 measures whether any other allocation escapes the count.
+- **`maximumMemoryByteCount`** covers everything that a decoding call allocates, including the pixels it returns, but not the file or memory that the caller provides. Up to and including 0.5.0, `WebPAnimationDecoder` did not count the image that `nextFrame()` returns, nor the frame buffer that it keeps while later frames are drawn straight onto the canvas, so it could exceed the limit by the size of the canvas and of the largest frame. The security audit before 1.0 measures whether any other allocation escapes the count.
 - **`maximumFrameCount` and `maximumAnimationPixelCount`** apply to `WebPAnimationDecoder` only. `WebPDecoder` decodes a single frame.
 - **Error messages.** `WebPError` describes itself through `description`. Foundation's `localizedDescription` returns a generic text, because the package does not import Foundation and so cannot conform to `LocalizedError`. The documentation says to use `String(describing:)`.
 

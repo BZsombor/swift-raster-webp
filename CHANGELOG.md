@@ -4,6 +4,27 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+The API changed in six places. Code written for 0.5 must be adapted once; the compiler reports each place, and the entries under Changed give the replacements.
+
+### Added
+
+- `RasterWebPCoreGraphics`, a separate product for Apple platforms: `WebPDecoder.decodeCGImage`, `WebPImage.makeCGImage`, `WebPMetadata.makeColorSpace` and `WebPEncoder.encodeLossless` for a `CGImage`, with the color space of the file or the image. Colors of a premultiplied `CGImage` are converted to straight alpha, so that conversion is not bit-exact.
+- `WebPImage(pixels:width:height:bytesPerRow:pixelFormat:alphaMode:)`, which checks that the size and the pixels fit together, for encoding changed or padded pixels.
+- `WebPDecodingLimits.init` takes all four limits.
+- `pixelFormat` defaults to `.rgba8` in the `Span` variant of `encodeLossless` too.
+- Guides for decoding images, animations and untrusted files, and for migrating from libwebp.
+- `Examples/webp-info`, a command-line program that prints the properties of WebP files.
+
+### Changed
+
+- **Breaking:** `WebPDecoder.decode(_:into:)` takes the output span `inout` instead of consuming it, like `WebPAnimationDecoder.nextFrame(into:)`. Store the span in a variable and pass it with `&`.
+- **Breaking:** `duration` and `timestamp` in `WebPAnimationFrame`, `WebPFrameTiming` and `WebPFrameInfo` are of type `Duration` instead of milliseconds as `Int`. Use `frame.duration / .milliseconds(1)` for a number of milliseconds. Text made by interpolating a time also changes, from `40` to `0.04 seconds`, which the compiler does not report.
+- **Breaking:** `WebPFrameDisposal.none` is now `WebPFrameDisposal.keep`.
+- **Breaking:** Metadata is a parameter, `encodeLossless(…, metadata:)`, instead of a property of the encoding options.
+- **Breaking:** `WebPEncodingOptions` is now `WebPLosslessEncodingOptions`.
+- **Breaking:** The `format:` parameter of `encodeLossless` is now `pixelFormat:`.
+- Lossy images decode about 3% faster.
+
 ## [0.5.1] - 2026-12-29
 
 ### Fixed
