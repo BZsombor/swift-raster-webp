@@ -159,7 +159,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues as describ
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE). Some tables come from the WebP specifications and are under BSD licenses, which [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) contains.
 
 ### Patents
 

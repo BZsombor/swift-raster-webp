@@ -1,3 +1,6 @@
+// The values from RFC 6386 are Copyright (c) 2010, 2011, Google Inc. All rights reserved. Their BSD
+// license is in THIRD_PARTY_NOTICES.md.
+
 /// Small fixed values of the VP8 format.
 enum VP8Constants {
     /// The probabilities of the key frame luma mode tree. RFC 6386, section 11.2.
