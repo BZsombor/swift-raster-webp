@@ -4,7 +4,7 @@
 
 ## Context
 
-From 1.0 on, a breaking change needs a new major version. This record reviews every public declaration of `RasterWebPCore`, `RasterWebPDecoder` and `RasterWebPEncoder` as of commit 25a7a24, and decides what changes before then. It also sketches the features planned after 1.0, lossy encoding, animation encoding and incremental decoding, to make sure that they can be added without breaking anything.
+After 1.0, breaking changes are meant to come only with a new major version. This record reviews every public declaration of `RasterWebPCore`, `RasterWebPDecoder` and `RasterWebPEncoder` as of commit 25a7a24, and decides what changes before then. It also sketches the features planned after 1.0, lossy encoding, animation encoding and incremental decoding, to make sure that they can be added without breaking anything.
 
 The review used three tests: whether a name says what it means at the point of use, whether two parts of the API do the same thing differently, and whether a planned feature would need a different shape. The shapes below were compiled as stubs with Swift 6.4 on macOS, for a macOS 13 target, and with Swift 6.3 on Linux.
 
@@ -78,18 +78,18 @@ if let header = decoder.header { layOut(header.width, header.height) }
 - An incremental decoder cannot return a `WebPImageInfo` early. The frame count and the presence of EXIF and XMP are only known at the end of the file, so it needs its own, smaller header type.
 - Multithreading, near-lossless encoding and cancellation can become new options or new functions.
 
-## What 1.0 promises
+## What counts as a breaking change
 
-Within a major version, code that compiles against the public API keeps compiling, and valid files keep decoding to the same pixels.
+This describes how version numbers are chosen. It is an intention, not a commitment to users.
 
-These may change in a minor version:
+A change is breaking if code that uses the public API no longer compiles, or if a valid file decodes to different pixels. These changes are not breaking:
 
 - the bytes that the encoder writes, although they always decode to the same pixels;
 - the `WebPError.Kind` and the message for a particular invalid file;
 - the minimum Swift version and the minimum versions of Apple platforms;
 - how much of a damaged file is accepted.
 
-The package is distributed as source and makes no promise of binary compatibility.
+The package is distributed as source and does not aim for binary compatibility.
 
 ## Consequences
 
