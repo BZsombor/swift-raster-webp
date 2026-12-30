@@ -5,13 +5,13 @@
     "os": "Ubuntu 24.04.5 LTS",
     "swift": "Swift version 6.3.3 (swift-6.3.3-RELEASE)",
     "cc": "clang version 21.0.0 (https://github.com/swiftlang/llvm-project.git 82cdc19fa54d566969527b56f587ea8ea30bef51)",
-    "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
-    "go": "go version go1.27.4 linux/arm64",
-    "dotnet": "10.0.404",
+    "rust": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "go": "go version go1.27.5 linux/arm64",
+    "dotnet": "10.0.405",
     "java": "openjdk version \"21.0.13.1\" 2026-11-17",
-    "date": "2026-11-22",
+    "date": "2026-12-29",
     "machine": "Apple M5, Docker",
-    "swift-raster-webp-version": "0.3.0",
+    "swift-raster-webp-version": "1.0.0-rc.1",
     "name": "linux"
   },
   "libraries": [
@@ -19,7 +19,7 @@
       "id": "swift-raster-webp",
       "name": "swift-raster-webp",
       "language": "Swift",
-      "version": "0.3.0"
+      "version": "1.0.0-rc.1"
     },
     {
       "id": "libwebp",
@@ -99,516 +99,516 @@
   "speed": {
     "swift-raster-webp": {
       "photo-alpha.webp": {
-        "median_ms": 256.105159,
-        "best_ms": 254.42731400000002,
+        "median_ms": 253.00016900000003,
+        "best_ms": 252.169418,
         "runs": 20,
-        "megapixels_per_second": 93.93269582671701
+        "megapixels_per_second": 95.08550170177948
       },
       "photo-lossless.webp": {
-        "median_ms": 420.30465100000004,
-        "best_ms": 418.46388900000005,
+        "median_ms": 437.362119,
+        "best_ms": 428.554678,
         "runs": 20,
-        "megapixels_per_second": 57.23621649858925
+        "megapixels_per_second": 55.003958859089025
       },
       "photo-q75.webp": {
-        "median_ms": 238.59344600000003,
-        "best_ms": 237.60946800000002,
+        "median_ms": 234.88890350000003,
+        "best_ms": 233.546882,
         "runs": 20,
-        "megapixels_per_second": 100.82694392200528
+        "megapixels_per_second": 102.4171327020563
       },
       "photo-q90.webp": {
-        "median_ms": 328.1611065,
-        "best_ms": 326.58790300000004,
+        "median_ms": 317.447215,
+        "best_ms": 315.65262900000005,
         "runs": 20,
-        "megapixels_per_second": 73.30743200062923
+        "megapixels_per_second": 75.78156891374839
       },
       "small-lossless.webp": {
-        "median_ms": 0.988593,
-        "best_ms": 0.9368010000000001,
+        "median_ms": 1.003376,
+        "best_ms": 0.940377,
         "runs": 1000,
-        "megapixels_per_second": 66.29219506915383
+        "megapixels_per_second": 65.31549488925387
       },
       "small-q75.webp": {
-        "median_ms": 0.6171935000000001,
-        "best_ms": 0.5724640000000001,
+        "median_ms": 0.596917,
+        "best_ms": 0.559667,
         "runs": 1000,
-        "megapixels_per_second": 106.18387912380798
+        "megapixels_per_second": 109.79080843735393
       }
     },
     "libwebp": {
       "photo-alpha.webp": {
-        "median_ms": 174.627524,
-        "best_ms": 174.257165,
+        "median_ms": 178.128634,
+        "best_ms": 177.723806,
         "runs": 20,
-        "megapixels_per_second": 137.7597726232435
+        "megapixels_per_second": 135.05211071230693
       },
       "photo-lossless.webp": {
-        "median_ms": 324.739967,
-        "best_ms": 323.869,
+        "median_ms": 336.354401,
+        "best_ms": 335.822964,
         "runs": 20,
-        "megapixels_per_second": 74.0797266879072
+        "megapixels_per_second": 71.52172805968429
       },
       "photo-q75.webp": {
-        "median_ms": 163.103408,
-        "best_ms": 162.587882,
+        "median_ms": 166.743093,
+        "best_ms": 166.382699,
         "runs": 20,
-        "megapixels_per_second": 147.49322711883494
+        "megapixels_per_second": 144.2737301268605
       },
       "photo-q90.webp": {
-        "median_ms": 247.250231,
-        "best_ms": 246.551558,
+        "median_ms": 252.191628,
+        "best_ms": 251.827655,
         "runs": 20,
-        "megapixels_per_second": 97.29676652961346
+        "megapixels_per_second": 95.39035134029112
       },
       "small-lossless.webp": {
-        "median_ms": 0.818571,
-        "best_ms": 0.771883,
+        "median_ms": 0.834531,
+        "best_ms": 0.797411,
         "runs": 1000,
-        "megapixels_per_second": 80.06147298157398
+        "megapixels_per_second": 78.53033620081219
       },
       "small-q75.webp": {
-        "median_ms": 0.429963,
-        "best_ms": 0.403046,
+        "median_ms": 0.432448,
+        "best_ms": 0.412742,
         "runs": 1000,
-        "megapixels_per_second": 152.42241774292205
+        "megapixels_per_second": 151.54654432440432
       }
     },
     "zenwebp": {
       "photo-alpha.webp": {
-        "median_ms": 229.787747,
-        "best_ms": 228.93895,
+        "median_ms": 231.3399125,
+        "best_ms": 230.708469,
         "runs": 20,
-        "megapixels_per_second": 104.69073444547067
+        "megapixels_per_second": 103.98831632652234
       },
       "photo-lossless.webp": {
-        "median_ms": 390.4432645,
-        "best_ms": 389.549325,
+        "median_ms": 400.407338,
+        "best_ms": 399.292021,
         "runs": 20,
-        "megapixels_per_second": 61.613684207888284
+        "megapixels_per_second": 60.080437386989146
       },
       "photo-q75.webp": {
-        "median_ms": 199.18694950000003,
-        "best_ms": 198.36842099999998,
+        "median_ms": 200.91522550000002,
+        "best_ms": 200.13483000000002,
         "runs": 20,
-        "megapixels_per_second": 120.77421769040143
+        "megapixels_per_second": 119.7353159280604
       },
       "photo-q90.webp": {
-        "median_ms": 276.619371,
-        "best_ms": 275.611064,
+        "median_ms": 278.77326999999997,
+        "best_ms": 278.455127,
         "runs": 20,
-        "megapixels_per_second": 86.96660654325615
+        "megapixels_per_second": 86.29467236941333
       },
       "small-lossless.webp": {
-        "median_ms": 0.935062,
-        "best_ms": 0.889274,
+        "median_ms": 0.9242305,
+        "best_ms": 0.872127,
         "runs": 1000,
-        "megapixels_per_second": 70.08733110745598
+        "megapixels_per_second": 70.90871811739605
       },
       "small-q75.webp": {
-        "median_ms": 0.504633,
-        "best_ms": 0.474093,
+        "median_ms": 0.508022,
+        "best_ms": 0.473251,
         "runs": 1000,
-        "megapixels_per_second": 129.86863720763407
+        "megapixels_per_second": 129.0022873025184
       }
     },
     "image-webp": {
       "photo-alpha.webp": {
-        "median_ms": 373.73242949999997,
-        "best_ms": 372.588447,
+        "median_ms": 378.597444,
+        "best_ms": 377.655215,
         "runs": 20,
-        "megapixels_per_second": 64.368639435931
+        "megapixels_per_second": 63.54149606989951
       },
       "photo-lossless.webp": {
-        "median_ms": 452.605835,
-        "best_ms": 450.164663,
+        "median_ms": 476.7136595,
+        "best_ms": 474.276529,
         "runs": 20,
-        "megapixels_per_second": 53.15143142155911
+        "megapixels_per_second": 50.46351729302609
       },
       "photo-q75.webp": {
-        "median_ms": 355.0296025,
-        "best_ms": 353.74298,
+        "median_ms": 358.921822,
+        "best_ms": 358.197889,
         "runs": 20,
-        "megapixels_per_second": 67.75955534581092
+        "megapixels_per_second": 67.02475727430136
       },
       "photo-q90.webp": {
-        "median_ms": 440.7240945,
-        "best_ms": 439.73012,
+        "median_ms": 451.0147425,
+        "best_ms": 449.99818600000003,
         "runs": 20,
-        "megapixels_per_second": 54.584372173461915
+        "megapixels_per_second": 53.338939358506664
       },
       "small-lossless.webp": {
-        "median_ms": 1.034389,
-        "best_ms": 0.98485,
+        "median_ms": 1.107085,
+        "best_ms": 1.0438349999999998,
         "runs": 1000,
-        "megapixels_per_second": 63.35720894170375
+        "megapixels_per_second": 59.19689996703053
       },
       "small-q75.webp": {
-        "median_ms": 0.9292315,
-        "best_ms": 0.8612099999999999,
+        "median_ms": 0.9306475,
+        "best_ms": 0.8830020000000001,
         "runs": 1000,
-        "megapixels_per_second": 70.5270968536904
+        "megapixels_per_second": 70.4197883731488
       }
     },
     "x-image-webp": {
       "photo-alpha.webp": {
-        "median_ms": 586.897022,
-        "best_ms": 583.585037,
+        "median_ms": 590.2728605,
+        "best_ms": 584.760974,
         "runs": 20,
-        "megapixels_per_second": 40.989555404491384
+        "megapixels_per_second": 40.75513141434698
       },
       "photo-lossless.webp": {
-        "median_ms": 661.076705,
-        "best_ms": 657.176137,
+        "median_ms": 681.9436525,
+        "best_ms": 676.932912,
         "runs": 20,
-        "megapixels_per_second": 36.39010090364627
+        "megapixels_per_second": 35.27659200552497
       },
       "photo-q75.webp": {
-        "median_ms": 475.7309,
-        "best_ms": 474.884961,
+        "median_ms": 482.648996,
+        "best_ms": 477.798952,
         "runs": 20,
-        "megapixels_per_second": 50.5677642549601
+        "megapixels_per_second": 49.84294632200996
       },
       "photo-q90.webp": {
-        "median_ms": 649.4905385,
-        "best_ms": 648.659718,
+        "median_ms": 656.1203645,
+        "best_ms": 650.595314,
         "runs": 20,
-        "megapixels_per_second": 37.03925857882224
+        "megapixels_per_second": 36.66499212889467
       },
       "small-lossless.webp": {
-        "median_ms": 1.834394,
-        "best_ms": 1.7516,
+        "median_ms": 1.9083999999999999,
+        "best_ms": 1.843504,
         "runs": 1000,
-        "megapixels_per_second": 35.72623983724325
+        "megapixels_per_second": 34.34080905470552
       },
       "small-q75.webp": {
-        "median_ms": 1.3098885,
-        "best_ms": 1.221929,
+        "median_ms": 1.306003,
+        "best_ms": 1.247752,
         "runs": 1000,
-        "megapixels_per_second": 50.03173934269977
+        "megapixels_per_second": 50.18058917169409
       }
     },
     "imagesharp": {
       "photo-alpha.webp": {
-        "median_ms": 461.4139,
-        "best_ms": 460.4238,
+        "median_ms": 464.9475,
+        "best_ms": 462.8015,
         "runs": 20,
-        "megapixels_per_second": 52.13680818891672
+        "megapixels_per_second": 51.740568558815774
       },
       "photo-lossless.webp": {
-        "median_ms": 580.1083,
-        "best_ms": 578.5711,
+        "median_ms": 584.3041499999999,
+        "best_ms": 582.2563,
         "runs": 20,
-        "megapixels_per_second": 41.469236003001505
+        "megapixels_per_second": 41.1714481233789
       },
       "photo-q75.webp": {
-        "median_ms": 452.15864999999997,
-        "best_ms": 450.2447,
+        "median_ms": 455.26025000000004,
+        "best_ms": 454.2195,
         "runs": 20,
-        "megapixels_per_second": 53.20399819841996
+        "megapixels_per_second": 52.841529652544885
       },
       "photo-q90.webp": {
-        "median_ms": 546.36905,
-        "best_ms": 545.1216,
+        "median_ms": 551.9766500000001,
+        "best_ms": 549.9042,
         "runs": 20,
-        "megapixels_per_second": 44.03003427811293
+        "megapixels_per_second": 43.58272763893182
       },
       "small-lossless.webp": {
-        "median_ms": 1.3674499999999998,
-        "best_ms": 1.2616,
+        "median_ms": 1.42495,
+        "best_ms": 1.3462,
         "runs": 1000,
-        "megapixels_per_second": 47.925701122527336
+        "megapixels_per_second": 45.99178918558546
       },
       "small-q75.webp": {
-        "median_ms": 1.1489,
-        "best_ms": 1.066,
+        "median_ms": 1.141,
+        "best_ms": 1.0977,
         "runs": 1000,
-        "megapixels_per_second": 57.042388371485764
+        "megapixels_per_second": 57.4373356704645
       }
     },
     "twelvemonkeys": {
       "photo-alpha.webp": {
-        "median_ms": 1137.599838,
-        "best_ms": 1111.939628,
+        "median_ms": 1138.224946,
+        "best_ms": 1106.020194,
         "runs": 20,
-        "megapixels_per_second": 21.146845486804647
+        "megapixels_per_second": 21.135231734764666
       },
       "photo-lossless.webp": {
-        "median_ms": 1170.850946,
-        "best_ms": 1161.027757,
+        "median_ms": 1166.664329,
+        "best_ms": 1153.550012,
         "runs": 20,
-        "megapixels_per_second": 20.546294199261805
+        "megapixels_per_second": 20.620025316639296
       },
       "photo-q75.webp": {
-        "median_ms": 956.752775,
-        "best_ms": 951.074004,
+        "median_ms": 952.507028,
+        "best_ms": 945.558906,
         "runs": 20,
-        "megapixels_per_second": 25.144058766905587
+        "megapixels_per_second": 25.256137007736598
       },
       "photo-q90.webp": {
-        "median_ms": 1074.464978,
-        "best_ms": 1066.895946,
+        "median_ms": 1065.875358,
+        "best_ms": 1061.380171,
         "runs": 20,
-        "megapixels_per_second": 22.38942030923971
+        "megapixels_per_second": 22.569850986272638
       },
       "small-lossless.webp": {
-        "median_ms": 3.300043,
-        "best_ms": 3.205313,
+        "median_ms": 3.302486,
+        "best_ms": 3.22209,
         "runs": 1000,
-        "megapixels_per_second": 19.85913516884477
+        "megapixels_per_second": 19.84444445790232
       },
       "small-q75.webp": {
-        "median_ms": 2.307135,
-        "best_ms": 2.189844,
+        "median_ms": 2.292462,
+        "best_ms": 2.193753,
         "runs": 1000,
-        "megapixels_per_second": 28.405793332423112
+        "megapixels_per_second": 28.587605814185796
       }
     },
     "jwebp": {
       "photo-alpha.webp": {
-        "median_ms": 613.769065,
-        "best_ms": 606.580413,
+        "median_ms": 615.037779,
+        "best_ms": 606.930085,
         "runs": 20,
-        "megapixels_per_second": 39.19495030268428
+        "megapixels_per_second": 39.11409806258422
       },
       "photo-lossless.webp": {
-        "median_ms": 475.991241,
-        "best_ms": 471.939817,
+        "median_ms": 481.692688,
+        "best_ms": 475.673314,
         "runs": 20,
-        "megapixels_per_second": 50.54010647225334
+        "megapixels_per_second": 49.94189988617805
       },
       "photo-q75.webp": {
-        "median_ms": 584.898208,
-        "best_ms": 577.61343,
+        "median_ms": 590.864997,
+        "best_ms": 581.066356,
         "runs": 20,
-        "megapixels_per_second": 41.12963191024173
+        "megapixels_per_second": 40.714288580543545
       },
       "photo-q90.webp": {
-        "median_ms": 734.74157,
-        "best_ms": 721.736546,
+        "median_ms": 740.921673,
+        "best_ms": 731.70191,
         "runs": 20,
-        "megapixels_per_second": 32.74164547406784
+        "megapixels_per_second": 32.468544080502284
       },
       "small-lossless.webp": {
-        "median_ms": 1.177487,
-        "best_ms": 1.100424,
+        "median_ms": 1.210741,
+        "best_ms": 1.182956,
         "runs": 1000,
-        "megapixels_per_second": 55.65751469018342
+        "megapixels_per_second": 54.128835151365976
       },
       "small-q75.webp": {
-        "median_ms": 1.48051,
-        "best_ms": 1.403342,
+        "median_ms": 1.48355,
+        "best_ms": 1.40911,
         "runs": 1000,
-        "megapixels_per_second": 44.26582731626264
+        "megapixels_per_second": 44.17512048801861
       }
     }
   },
   "memory": {
     "swift-raster-webp": {
       "photo-alpha.webp": {
-        "peak_mb": 111.5078125,
-        "baseline_mb": 18.70703125,
+        "peak_mb": 111.6015625,
+        "baseline_mb": 18.73046875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 1.031951904296875
+        "extra_mb": 1.102264404296875
       },
       "photo-lossless.webp": {
-        "peak_mb": 135.36328125,
+        "peak_mb": 135.375,
         "baseline_mb": 41.109375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 2.485076904296875
+        "extra_mb": 2.496795654296875
       },
       "photo-q75.webp": {
-        "peak_mb": 111.49609375,
-        "baseline_mb": 18.76171875,
+        "peak_mb": 111.65625,
+        "baseline_mb": 18.68359375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.965545654296875
+        "extra_mb": 1.203826904296875
       },
       "photo-q90.webp": {
-        "peak_mb": 114.26171875,
-        "baseline_mb": 21.4921875,
+        "peak_mb": 114.38671875,
+        "baseline_mb": 21.48828125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 1.000701904296875
+        "extra_mb": 1.129608154296875
       }
     },
     "libwebp": {
       "photo-alpha.webp": {
-        "peak_mb": 212.03515625,
-        "baseline_mb": 5.0,
+        "peak_mb": 212.01953125,
+        "baseline_mb": 5.01171875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 115.26632690429688
+        "extra_mb": 115.23898315429688
       },
       "photo-lossless.webp": {
-        "peak_mb": 213.6640625,
-        "baseline_mb": 27.37890625,
+        "peak_mb": 213.671875,
+        "baseline_mb": 27.37109375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 94.51632690429688
+        "extra_mb": 94.53195190429688
       },
       "photo-q75.webp": {
         "peak_mb": 97.63671875,
-        "baseline_mb": 5.00390625,
+        "baseline_mb": 5.01171875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.863983154296875
+        "extra_mb": 0.856170654296875
       },
       "photo-q90.webp": {
         "peak_mb": 100.27734375,
-        "baseline_mb": 7.7578125,
+        "baseline_mb": 7.76171875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.750701904296875
+        "extra_mb": 0.746795654296875
       }
     },
     "zenwebp": {
       "photo-alpha.webp": {
-        "peak_mb": 308.09765625,
-        "baseline_mb": 5.2890625,
+        "peak_mb": 308.1015625,
+        "baseline_mb": 5.21875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 211.03976440429688
+        "extra_mb": 211.11398315429688
       },
       "photo-lossless.webp": {
-        "peak_mb": 190.5703125,
-        "baseline_mb": 27.59375,
+        "peak_mb": 190.5859375,
+        "baseline_mb": 27.60546875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 71.20773315429688
+        "extra_mb": 71.21163940429688
       },
       "photo-q75.webp": {
-        "peak_mb": 166.03515625,
-        "baseline_mb": 5.29296875,
+        "peak_mb": 166.1015625,
+        "baseline_mb": 5.28515625,
         "output_mb": 91.76882934570312,
-        "extra_mb": 68.97335815429688
+        "extra_mb": 69.04757690429688
       },
       "photo-q90.webp": {
-        "peak_mb": 168.94921875,
-        "baseline_mb": 8.03515625,
+        "peak_mb": 168.8828125,
+        "baseline_mb": 7.984375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 69.14523315429688
+        "extra_mb": 69.12960815429688
       }
     },
     "image-webp": {
       "photo-alpha.webp": {
-        "peak_mb": 249.02734375,
-        "baseline_mb": 5.2265625,
+        "peak_mb": 249.04296875,
+        "baseline_mb": 5.2890625,
         "output_mb": 91.76882934570312,
-        "extra_mb": 152.03195190429688
+        "extra_mb": 151.98507690429688
       },
       "photo-lossless.webp": {
-        "peak_mb": 193.75390625,
-        "baseline_mb": 27.65625,
+        "peak_mb": 193.69921875,
+        "baseline_mb": 27.66796875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 74.32882690429688
+        "extra_mb": 74.26242065429688
       },
       "photo-q75.webp": {
-        "peak_mb": 168.69921875,
-        "baseline_mb": 5.28515625,
+        "peak_mb": 168.72265625,
+        "baseline_mb": 5.28125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 71.64523315429688
+        "extra_mb": 71.67257690429688
       },
       "photo-q90.webp": {
-        "peak_mb": 171.4453125,
-        "baseline_mb": 8.0234375,
+        "peak_mb": 171.578125,
+        "baseline_mb": 8.0390625,
         "output_mb": 91.76882934570312,
-        "extra_mb": 71.65304565429688
+        "extra_mb": 71.77023315429688
       }
     },
     "x-image-webp": {
       "photo-alpha.webp": {
-        "peak_mb": 251.87109375,
-        "baseline_mb": 6.046875,
-        "output_mb": 91.76882934570312,
-        "extra_mb": 154.05538940429688
-      },
-      "photo-lossless.webp": {
-        "peak_mb": 125.8046875,
-        "baseline_mb": 28.44921875,
-        "output_mb": 91.76882934570312,
-        "extra_mb": 5.586639404296875
-      },
-      "photo-q75.webp": {
-        "peak_mb": 136.828125,
+        "peak_mb": 251.95703125,
         "baseline_mb": 6.3125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 38.746795654296875
+        "extra_mb": 153.87570190429688
+      },
+      "photo-lossless.webp": {
+        "peak_mb": 125.9375,
+        "baseline_mb": 28.671875,
+        "output_mb": 91.76882934570312,
+        "extra_mb": 5.496795654296875
+      },
+      "photo-q75.webp": {
+        "peak_mb": 137.09375,
+        "baseline_mb": 6.3046875,
+        "output_mb": 91.76882934570312,
+        "extra_mb": 39.020233154296875
       },
       "photo-q90.webp": {
-        "peak_mb": 142.3984375,
-        "baseline_mb": 8.80078125,
+        "peak_mb": 142.20703125,
+        "baseline_mb": 9.05078125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 41.828826904296875
+        "extra_mb": 41.387420654296875
       }
     },
     "imagesharp": {
       "photo-alpha.webp": {
-        "peak_mb": 349.984375,
-        "baseline_mb": 33.91015625,
+        "peak_mb": 350.2265625,
+        "baseline_mb": 34.578125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 224.30538940429688
+        "extra_mb": 223.87960815429688
       },
       "photo-lossless.webp": {
-        "peak_mb": 374.546875,
-        "baseline_mb": 56.6875,
+        "peak_mb": 374.78515625,
+        "baseline_mb": 56.92578125,
         "output_mb": 91.76882934570312,
         "extra_mb": 226.09054565429688
       },
       "photo-q75.webp": {
-        "peak_mb": 235.01171875,
-        "baseline_mb": 34.515625,
+        "peak_mb": 235.28125,
+        "baseline_mb": 34.52734375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 108.72726440429688
+        "extra_mb": 108.98507690429688
       },
       "photo-q90.webp": {
-        "peak_mb": 240.36328125,
-        "baseline_mb": 36.96875,
+        "peak_mb": 240.49609375,
+        "baseline_mb": 37.3359375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 111.62570190429688
+        "extra_mb": 111.39132690429688
       }
     },
     "twelvemonkeys": {
       "photo-alpha.webp": {
-        "peak_mb": 691.58984375,
-        "baseline_mb": 53.8671875,
+        "peak_mb": 604.6796875,
+        "baseline_mb": 53.609375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 545.9538269042969
+        "extra_mb": 459.3014831542969
       },
       "photo-lossless.webp": {
-        "peak_mb": 251.80859375,
-        "baseline_mb": 98.5390625,
+        "peak_mb": 255.203125,
+        "baseline_mb": 98.671875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 61.500701904296875
+        "extra_mb": 64.76242065429688
       },
       "photo-q75.webp": {
-        "peak_mb": 825.45703125,
-        "baseline_mb": 53.66015625,
+        "peak_mb": 540.578125,
+        "baseline_mb": 53.83203125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 680.0280456542969
+        "extra_mb": 394.9772644042969
       },
       "photo-q90.webp": {
-        "peak_mb": 607.45703125,
-        "baseline_mb": 59.07421875,
+        "peak_mb": 473.87890625,
+        "baseline_mb": 59.51953125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 456.6139831542969
+        "extra_mb": 322.5905456542969
       }
     },
     "jwebp": {
       "photo-alpha.webp": {
-        "peak_mb": 450.01171875,
-        "baseline_mb": 52.94140625,
+        "peak_mb": 456.59765625,
+        "baseline_mb": 53.78515625,
         "output_mb": 91.76882934570312,
-        "extra_mb": 305.3014831542969
+        "extra_mb": 311.0436706542969
       },
       "photo-lossless.webp": {
-        "peak_mb": 319.55078125,
-        "baseline_mb": 98.51953125,
+        "peak_mb": 318.5859375,
+        "baseline_mb": 98.8828125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 129.26242065429688
+        "extra_mb": 127.93429565429688
       },
       "photo-q75.webp": {
-        "peak_mb": 440.53515625,
-        "baseline_mb": 53.859375,
+        "peak_mb": 452.18359375,
+        "baseline_mb": 53.671875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 294.9069519042969
+        "extra_mb": 306.7428894042969
       },
       "photo-q90.webp": {
-        "peak_mb": 449.33203125,
-        "baseline_mb": 59.34375,
+        "peak_mb": 453.69140625,
+        "baseline_mb": 59.15234375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 298.2194519042969
+        "extra_mb": 302.7702331542969
       }
     }
   },
@@ -721,7 +721,7 @@
     }
   },
   "size": {
-    "swift-raster-webp": 204800,
+    "swift-raster-webp": 274432,
     "libwebp": 329032,
     "zenwebp": 262144,
     "image-webp": 131088,

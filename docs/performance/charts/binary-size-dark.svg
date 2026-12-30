@@ -9,12 +9,12 @@
 <text x="0" y="113" font-size="14" font-weight="400" fill="#f0f6fc">x/image/webp <tspan fill="#9198a1" font-weight="400">Go</tspan></text>
 <rect x="230" y="100" width="174.9" height="18" rx="3" fill="#656c76"/>
 <text x="412.9" y="113" font-size="13" font-weight="400" fill="#f0f6fc">134 KB</text>
-<text x="0" y="143" font-size="14" font-weight="600" fill="#f0f6fc">swift-raster-webp <tspan fill="#9198a1" font-weight="400">Swift</tspan></text>
-<rect x="230" y="130" width="261.4" height="18" rx="3" fill="#4493f8"/>
-<text x="499.4" y="143" font-size="13" font-weight="600" fill="#f0f6fc">200 KB</text>
-<text x="0" y="173" font-size="14" font-weight="400" fill="#f0f6fc">zenwebp <tspan fill="#9198a1" font-weight="400">Rust</tspan></text>
-<rect x="230" y="160" width="334.6" height="18" rx="3" fill="#656c76"/>
-<text x="572.6" y="173" font-size="13" font-weight="400" fill="#f0f6fc">256 KB</text>
+<text x="0" y="143" font-size="14" font-weight="400" fill="#f0f6fc">zenwebp <tspan fill="#9198a1" font-weight="400">Rust</tspan></text>
+<rect x="230" y="130" width="334.6" height="18" rx="3" fill="#656c76"/>
+<text x="572.6" y="143" font-size="13" font-weight="400" fill="#f0f6fc">256 KB</text>
+<text x="0" y="173" font-size="14" font-weight="600" fill="#f0f6fc">swift-raster-webp <tspan fill="#9198a1" font-weight="400">Swift</tspan></text>
+<rect x="230" y="160" width="350.3" height="18" rx="3" fill="#4493f8"/>
+<text x="588.3" y="173" font-size="13" font-weight="600" fill="#f0f6fc">268 KB</text>
 <text x="0" y="203" font-size="14" font-weight="400" fill="#f0f6fc">libwebp <tspan fill="#9198a1" font-weight="400">C</tspan></text>
 <rect x="230" y="190" width="420.0" height="18" rx="3" fill="#656c76"/>
 <text x="658.0" y="203" font-size="13" font-weight="400" fill="#f0f6fc">321 KB</text>

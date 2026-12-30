@@ -111,17 +111,17 @@ Compared with every independent WebP decoder we found, on one thread, in the sam
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/performance/charts/speed-photo-q75-dark.svg">
-  <img alt="Lossy decoding speed: libwebp 147, zenwebp 121, swift-raster-webp 101, image-webp 68, ImageSharp 53, Go 51, jwebp 41 and TwelveMonkeys 25 megapixels per second" src="docs/performance/charts/speed-photo-q75-light.svg">
+  <img alt="Lossy decoding speed: libwebp 144, zenwebp 120, swift-raster-webp 102, image-webp 67, ImageSharp 53, Go 50, jwebp 41 and TwelveMonkeys 25 megapixels per second" src="docs/performance/charts/speed-photo-q75-light.svg">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/performance/charts/speed-photo-lossless-dark.svg">
-  <img alt="Lossless decoding speed: libwebp 74, zenwebp 62, swift-raster-webp 57, image-webp 53, jwebp 51, ImageSharp 41, Go 36 and TwelveMonkeys 21 megapixels per second" src="docs/performance/charts/speed-photo-lossless-light.svg">
+  <img alt="Lossless decoding speed: libwebp 72, zenwebp 60, swift-raster-webp 55, image-webp 50, jwebp 50, ImageSharp 41, Go 35 and TwelveMonkeys 21 megapixels per second" src="docs/performance/charts/speed-photo-lossless-light.svg">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/performance/charts/memory-photo-lossless-dark.svg">
-  <img alt="Extra memory for lossless decoding: swift-raster-webp 2.5 MB, Go 5.6 MB, TwelveMonkeys 62 MB, zenwebp 71 MB, image-webp 74 MB, libwebp 95 MB, jwebp 129 MB and ImageSharp 226 MB" src="docs/performance/charts/memory-photo-lossless-light.svg">
+  <img alt="Extra memory for lossless decoding: swift-raster-webp 2.5 MB, Go 5.5 MB, TwelveMonkeys 65 MB, zenwebp 71 MB, image-webp 74 MB, libwebp 95 MB, jwebp 128 MB and ImageSharp 226 MB" src="docs/performance/charts/memory-photo-lossless-light.svg">
 </picture>
 
 swift-raster-webp decodes every file of the libwebp test corpus to the same pixels as libwebp, uses no platform intrinsics and checks the bounds of every memory access while decoding. See [the full comparison](docs/performance/comparison.md) for small images, binary size, macOS with Apple's ImageIO, the method and a script that reproduces it.
