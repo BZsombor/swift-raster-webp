@@ -17,7 +17,7 @@ It decodes every kind of WebP file: lossless and lossy images, transparency and 
 Add the package to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "0.5.1")
+.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "1.0.0-rc.1")
 ```
 
 ```swift

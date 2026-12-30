@@ -4,6 +4,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-31
+
 The API changed in six places. Code written for 0.5 must be adapted once; the compiler reports each place, and the entries under Changed give the replacements.
 
 ### Added
@@ -86,7 +88,8 @@ The API changed in six places. Code written for 0.5 must be adapted once; the co
 - RIFF container parsing.
 - `WebPImageInfo` for reading image properties without decoding pixels.
 
-[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/0.5.1...HEAD
+[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/BZsombor/swift-raster-webp/releases/tag/1.0.0-rc.1
 [0.5.1]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.1
 [0.5.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.0
 [0.4.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.4.0
