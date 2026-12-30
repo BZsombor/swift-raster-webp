@@ -4,28 +4,28 @@
 <text x="0" y="22" font-size="17" font-weight="600" fill="#1f2328">Small lossy, quality 75: decoding time</text>
 <text x="0" y="44" font-size="13" fill="#59636e">Time per 256 × 256 image, shorter is better · Apple M5, Docker</text>
 <text x="0" y="83" font-size="14" font-weight="400" fill="#1f2328">libwebp <tspan fill="#59636e" font-weight="400">C</tspan></text>
-<rect x="230" y="70" width="78.3" height="18" rx="3" fill="#afb8c1"/>
-<text x="316.3" y="83" font-size="13" font-weight="400" fill="#1f2328">430 µs</text>
+<rect x="230" y="70" width="79.2" height="18" rx="3" fill="#afb8c1"/>
+<text x="317.2" y="83" font-size="13" font-weight="400" fill="#1f2328">432 µs</text>
 <text x="0" y="113" font-size="14" font-weight="400" fill="#1f2328">zenwebp <tspan fill="#59636e" font-weight="400">Rust</tspan></text>
-<rect x="230" y="100" width="91.9" height="18" rx="3" fill="#afb8c1"/>
-<text x="329.9" y="113" font-size="13" font-weight="400" fill="#1f2328">505 µs</text>
+<rect x="230" y="100" width="93.1" height="18" rx="3" fill="#afb8c1"/>
+<text x="331.1" y="113" font-size="13" font-weight="400" fill="#1f2328">508 µs</text>
 <text x="0" y="143" font-size="14" font-weight="600" fill="#1f2328">swift-raster-webp <tspan fill="#59636e" font-weight="400">Swift</tspan></text>
-<rect x="230" y="130" width="112.4" height="18" rx="3" fill="#0969da"/>
-<text x="350.4" y="143" font-size="13" font-weight="600" fill="#1f2328">617 µs</text>
+<rect x="230" y="130" width="109.4" height="18" rx="3" fill="#0969da"/>
+<text x="347.4" y="143" font-size="13" font-weight="600" fill="#1f2328">597 µs</text>
 <text x="0" y="173" font-size="14" font-weight="400" fill="#1f2328">image-webp <tspan fill="#59636e" font-weight="400">Rust</tspan></text>
-<rect x="230" y="160" width="169.2" height="18" rx="3" fill="#afb8c1"/>
-<text x="407.2" y="173" font-size="13" font-weight="400" fill="#1f2328">929 µs</text>
+<rect x="230" y="160" width="170.5" height="18" rx="3" fill="#afb8c1"/>
+<text x="408.5" y="173" font-size="13" font-weight="400" fill="#1f2328">931 µs</text>
 <text x="0" y="203" font-size="14" font-weight="400" fill="#1f2328">ImageSharp <tspan fill="#59636e" font-weight="400">C#</tspan></text>
-<rect x="230" y="190" width="209.2" height="18" rx="3" fill="#afb8c1"/>
-<text x="447.2" y="203" font-size="13" font-weight="400" fill="#1f2328">1,149 µs</text>
+<rect x="230" y="190" width="209.0" height="18" rx="3" fill="#afb8c1"/>
+<text x="447.0" y="203" font-size="13" font-weight="400" fill="#1f2328">1,141 µs</text>
 <text x="0" y="233" font-size="14" font-weight="400" fill="#1f2328">x/image/webp † <tspan fill="#59636e" font-weight="400">Go</tspan></text>
-<rect x="230" y="220" width="238.5" height="18" rx="3" fill="#afb8c1"/>
-<text x="476.5" y="233" font-size="13" font-weight="400" fill="#1f2328">1,310 µs</text>
+<rect x="230" y="220" width="239.3" height="18" rx="3" fill="#afb8c1"/>
+<text x="477.3" y="233" font-size="13" font-weight="400" fill="#1f2328">1,306 µs</text>
 <text x="0" y="263" font-size="14" font-weight="400" fill="#1f2328">jwebp † <tspan fill="#59636e" font-weight="400">Java</tspan></text>
-<rect x="230" y="250" width="269.5" height="18" rx="3" fill="#afb8c1"/>
-<text x="507.5" y="263" font-size="13" font-weight="400" fill="#1f2328">1,481 µs</text>
+<rect x="230" y="250" width="271.8" height="18" rx="3" fill="#afb8c1"/>
+<text x="509.8" y="263" font-size="13" font-weight="400" fill="#1f2328">1,484 µs</text>
 <text x="0" y="293" font-size="14" font-weight="400" fill="#1f2328">TwelveMonkeys † <tspan fill="#59636e" font-weight="400">Java</tspan></text>
 <rect x="230" y="280" width="420.0" height="18" rx="3" fill="#afb8c1"/>
-<text x="658.0" y="293" font-size="13" font-weight="400" fill="#1f2328">2,307 µs</text>
+<text x="658.0" y="293" font-size="13" font-weight="400" fill="#1f2328">2,292 µs</text>
 <text x="0" y="328" font-size="12" fill="#59636e">† Its pixels differ from libwebp&#x27;s on this image.</text>
 </svg>

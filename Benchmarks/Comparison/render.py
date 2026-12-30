@@ -281,7 +281,7 @@ Apple platforms decode WebP natively through ImageIO, so Swift developers can al
 - **Pixels are checked** against libwebp. A dagger (†) marks a library whose pixels differ on that image. Go, TwelveMonkeys and jwebp convert lossy images to RGB differently from libwebp. ImageIO returns premultiplied alpha, which changes translucent pixels.
 - **ImageSharp is measured at 3.1.12,** the last version that builds without a Six Labors license key. Later versions need a commercial key at build time. NuGet reports known vulnerabilities in 3.1.12, which do not matter here, because it only decodes the test images and the libwebp corpus.
 - **Memory** is the peak resident memory of a separate process that decodes once, measured with `time`.
-- **Binary size** is the difference between two static, stripped programs: one that only reads its argument and one that also decodes it.
+- **Binary size** is the difference between two static, stripped programs: one that only reads its argument and one that also decodes it. The Swift program uses the `RasterWebPDecoder` product, which leaves the encoder out.
 
 ## Reproducing the measurements
 

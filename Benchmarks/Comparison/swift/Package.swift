@@ -18,7 +18,8 @@ let package = Package(
         .executableTarget(name: "size-empty"),
         .executableTarget(
             name: "size-decode",
-            dependencies: [.product(name: "RasterWebP", package: "swift-raster-webp")]
+            // The other libraries' programs contain only a decoder too.
+            dependencies: [.product(name: "RasterWebPDecoder", package: "swift-raster-webp")]
         ),
     ]
 )

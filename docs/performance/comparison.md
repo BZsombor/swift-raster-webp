@@ -4,11 +4,11 @@
 
 swift-raster-webp is compared with every independent WebP decoder we could find in other languages: libwebp, the reference in C, two Rust crates, Go's official package, ImageSharp for .NET and two Java libraries. Wrappers around libwebp, such as Pillow or sharp, are left out, because they would measure libwebp again.
 
-**Environment:** Apple M5, Docker, Ubuntu 24.04.5 LTS, aarch64, measured on 2026-11-22. Every library runs on one thread, in the same Linux container, with the same images.
+**Environment:** Apple M5, Docker, Ubuntu 24.04.5 LTS, aarch64, measured on 2026-12-29. Every library runs on one thread, in the same Linux container, with the same images.
 
 | Library | Language | Version |
 |---|---|---|
-| swift-raster-webp | Swift | 0.3.0 |
+| swift-raster-webp | Swift | 1.0.0-rc.1 |
 | libwebp | C | 1.6.0 |
 | zenwebp | Rust | 0.4.6 |
 | image-webp | Rust | 0.2.4 |
@@ -84,27 +84,27 @@ The extra memory is the peak memory of one decode, minus the same program's peak
 
 | Library | Lossy, quality 75 | Lossy, quality 90 | Lossy with alpha, quality 75 | Lossless | Small lossy, quality 75 | Small lossless |
 |---|---:|---:|---:|---:|---:|---:|
-| swift-raster-webp 0.3.0 | 100.8 Mpx/s | 73.3 Mpx/s | 93.9 Mpx/s | 57.2 Mpx/s | 617 µs | 989 µs |
-| libwebp 1.6.0 | 147.5 Mpx/s | 97.3 Mpx/s | 137.8 Mpx/s | 74.1 Mpx/s | 430 µs | 819 µs |
-| zenwebp 0.4.6 | 120.8 Mpx/s | 87.0 Mpx/s | 104.7 Mpx/s | 61.6 Mpx/s | 505 µs | 935 µs |
-| image-webp 0.2.4 | 67.8 Mpx/s | 54.6 Mpx/s | 64.4 Mpx/s | 53.2 Mpx/s | 929 µs | 1,034 µs |
-| x/image/webp v0.48.0 | 50.6 Mpx/s | 37.0 Mpx/s | 41.0 Mpx/s | 36.4 Mpx/s | 1,310 µs | 1,834 µs |
-| ImageSharp 3.1.12 | 53.2 Mpx/s | 44.0 Mpx/s | 52.1 Mpx/s | 41.5 Mpx/s | 1,149 µs | 1,367 µs |
-| TwelveMonkeys 3.15.3 | 25.1 Mpx/s | 22.4 Mpx/s | 21.1 Mpx/s | 20.5 Mpx/s | 2,307 µs | 3,300 µs |
-| jwebp 0.2.0 | 41.1 Mpx/s | 32.7 Mpx/s | 39.2 Mpx/s | 50.5 Mpx/s | 1,481 µs | 1,177 µs |
+| swift-raster-webp 1.0.0-rc.1 | 102.4 Mpx/s | 75.8 Mpx/s | 95.1 Mpx/s | 55.0 Mpx/s | 597 µs | 1,003 µs |
+| libwebp 1.6.0 | 144.3 Mpx/s | 95.4 Mpx/s | 135.1 Mpx/s | 71.5 Mpx/s | 432 µs | 835 µs |
+| zenwebp 0.4.6 | 119.7 Mpx/s | 86.3 Mpx/s | 104.0 Mpx/s | 60.1 Mpx/s | 508 µs | 924 µs |
+| image-webp 0.2.4 | 67.0 Mpx/s | 53.3 Mpx/s | 63.5 Mpx/s | 50.5 Mpx/s | 931 µs | 1,107 µs |
+| x/image/webp v0.48.0 | 49.8 Mpx/s | 36.7 Mpx/s | 40.8 Mpx/s | 35.3 Mpx/s | 1,306 µs | 1,908 µs |
+| ImageSharp 3.1.12 | 52.8 Mpx/s | 43.6 Mpx/s | 51.7 Mpx/s | 41.2 Mpx/s | 1,141 µs | 1,425 µs |
+| TwelveMonkeys 3.15.3 | 25.3 Mpx/s | 22.6 Mpx/s | 21.1 Mpx/s | 20.6 Mpx/s | 2,292 µs | 3,302 µs |
+| jwebp 0.2.0 | 40.7 Mpx/s | 32.5 Mpx/s | 39.1 Mpx/s | 49.9 Mpx/s | 1,484 µs | 1,211 µs |
 
 | Library | Peak memory, lossy | Extra, lossy | Peak memory, lossless | Extra, lossless | Binary size added | Corpus files like libwebp |
 |---|---:|---:|---:|---:|---:|---:|
-| swift-raster-webp | 111 MB | 1.0 MB | 135 MB | 2.5 MB | 200 KB | 131 of 131 |
+| swift-raster-webp | 112 MB | 1.2 MB | 135 MB | 2.5 MB | 268 KB | 131 of 131 |
 | libwebp | 98 MB | 0.9 MB | 214 MB | 94.5 MB | 321 KB | 131 of 131 |
 | zenwebp | 166 MB | 69.0 MB | 191 MB | 71.2 MB | 256 KB | 130 of 131 |
-| image-webp | 169 MB | 71.6 MB | 194 MB | 74.3 MB | 128 KB | 130 of 131 |
-| x/image/webp | 137 MB | 38.7 MB | 126 MB | 5.6 MB | 134 KB | 43 of 131 |
-| ImageSharp | 235 MB | 108.7 MB | 375 MB | 226.1 MB | – | 131 of 131 |
-| TwelveMonkeys | 825 MB | 680.0 MB | 252 MB | 61.5 MB | – | 43 of 131 |
-| jwebp | 441 MB | 294.9 MB | 320 MB | 129.3 MB | – | 55 of 131 |
+| image-webp | 169 MB | 71.7 MB | 194 MB | 74.3 MB | 128 KB | 130 of 131 |
+| x/image/webp | 137 MB | 39.0 MB | 126 MB | 5.5 MB | 134 KB | 43 of 131 |
+| ImageSharp | 235 MB | 109.0 MB | 375 MB | 226.1 MB | – | 131 of 131 |
+| TwelveMonkeys | 541 MB | 395.0 MB | 255 MB | 64.8 MB | – | 43 of 131 |
+| jwebp | 452 MB | 306.7 MB | 319 MB | 127.9 MB | – | 55 of 131 |
 
-Tools: Swift version 6.3.3 (swift-6.3.3-RELEASE); clang version 21.0.0 (https://github.com/swiftlang/llvm-project.git 82cdc19fa54d566969527b56f587ea8ea30bef51); rustc 1.100.0 (0ef1bc386 2026-11-09); go version go1.27.4 linux/arm64; .NET 10.0.404; openjdk version "21.0.13.1" 2026-11-17.
+Tools: Swift version 6.3.3 (swift-6.3.3-RELEASE); clang version 21.0.0 (https://github.com/swiftlang/llvm-project.git 82cdc19fa54d566969527b56f587ea8ea30bef51); rustc 1.101.0 (4fe83d837 2026-12-22); go version go1.27.5 linux/arm64; .NET 10.0.405; openjdk version "21.0.13.1" 2026-11-17.
 
 </details>
 
@@ -112,7 +112,7 @@ Tools: Swift version 6.3.3 (swift-6.3.3-RELEASE); clang version 21.0.0 (https://
 
 Apple platforms decode WebP natively through ImageIO, so Swift developers can also compare with that. This run is separate from the Linux one, and the two are not mixed.
 
-**Environment:** Apple M5, macOS 26.7.3, arm64, measured on 2026-11-22.
+**Environment:** Apple M5, macOS 27.3.1, arm64, measured on 2026-12-30.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/macos-speed-photo-q75-dark.svg">
@@ -134,15 +134,15 @@ Apple platforms decode WebP natively through ImageIO, so Swift developers can al
 
 | Library | Lossy, quality 75 | Lossy, quality 90 | Lossy with alpha, quality 75 | Lossless | Small lossy, quality 75 | Small lossless |
 |---|---:|---:|---:|---:|---:|---:|
-| swift-raster-webp 0.3.0 | 101.2 Mpx/s | 74.0 Mpx/s | 93.5 Mpx/s | 67.2 Mpx/s | 620 µs | 900 µs |
-| libwebp 1.6.0 | 146.9 Mpx/s | 96.8 Mpx/s | 140.2 Mpx/s | 75.7 Mpx/s | 421 µs | 874 µs |
-| ImageIO macOS 26.7.3 | 70.0 Mpx/s | 46.9 Mpx/s | 66.8 Mpx/s | 36.2 Mpx/s | 931 µs | 1,940 µs |
+| swift-raster-webp 1.0.0-rc.1 | 103.7 Mpx/s | 76.4 Mpx/s | 95.6 Mpx/s | 65.9 Mpx/s | 606 µs | 901 µs |
+| libwebp 1.6.0 | 145.3 Mpx/s | 95.6 Mpx/s | 138.3 Mpx/s | 73.8 Mpx/s | 423 µs | 885 µs |
+| ImageIO macOS 27.3.1 | 68.7 Mpx/s | 46.2 Mpx/s | 65.2 Mpx/s | 33.4 Mpx/s | 907 µs | 2,037 µs |
 
 | Library | Peak memory, lossy | Extra, lossy | Peak memory, lossless | Extra, lossless | Binary size added | Corpus files like libwebp |
 |---|---:|---:|---:|---:|---:|---:|
-| swift-raster-webp | 102 MB | 0.7 MB | 127 MB | 3.2 MB | – | 131 of 131 |
+| swift-raster-webp | 100 MB | 0.8 MB | 125 MB | 3.7 MB | – | 131 of 131 |
 | libwebp | 98 MB | 1.1 MB | 214 MB | 94.9 MB | – | 131 of 131 |
-| ImageIO | 293 MB | 191.9 MB | 432 MB | 308.2 MB | – | 107 of 131 |
+| ImageIO | 292 MB | 192.6 MB | 430 MB | 308.8 MB | – | 107 of 131 |
 
 </details>
 
@@ -154,7 +154,7 @@ Apple platforms decode WebP natively through ImageIO, so Swift developers can al
 - **Pixels are checked** against libwebp. A dagger (†) marks a library whose pixels differ on that image. Go, TwelveMonkeys and jwebp convert lossy images to RGB differently from libwebp. ImageIO returns premultiplied alpha, which changes translucent pixels.
 - **ImageSharp is measured at 3.1.12,** the last version that builds without a Six Labors license key. Later versions need a commercial key at build time. NuGet reports known vulnerabilities in 3.1.12, which do not matter here, because it only decodes the test images and the libwebp corpus.
 - **Memory** is the peak resident memory of a separate process that decodes once, measured with `time`.
-- **Binary size** is the difference between two static, stripped programs: one that only reads its argument and one that also decodes it.
+- **Binary size** is the difference between two static, stripped programs: one that only reads its argument and one that also decodes it. The Swift program uses the `RasterWebPDecoder` product, which leaves the encoder out.
 
 ## Reproducing the measurements
 

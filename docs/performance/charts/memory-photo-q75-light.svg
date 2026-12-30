@@ -8,24 +8,24 @@
 <text x="240.0" y="83" font-size="13" font-weight="400" fill="#1f2328">0.9 MB</text>
 <text x="0" y="113" font-size="14" font-weight="600" fill="#1f2328">swift-raster-webp <tspan fill="#59636e" font-weight="400">Swift</tspan></text>
 <rect x="230" y="100" width="2.0" height="18" rx="3" fill="#0969da"/>
-<text x="240.0" y="113" font-size="13" font-weight="600" fill="#1f2328">1.0 MB</text>
+<text x="240.0" y="113" font-size="13" font-weight="600" fill="#1f2328">1.2 MB</text>
 <text x="0" y="143" font-size="14" font-weight="400" fill="#1f2328">x/image/webp <tspan fill="#59636e" font-weight="400">Go</tspan></text>
-<rect x="230" y="130" width="23.9" height="18" rx="3" fill="#afb8c1"/>
-<text x="261.9" y="143" font-size="13" font-weight="400" fill="#1f2328">38.7 MB</text>
+<rect x="230" y="130" width="41.5" height="18" rx="3" fill="#afb8c1"/>
+<text x="279.5" y="143" font-size="13" font-weight="400" fill="#1f2328">39.0 MB</text>
 <text x="0" y="173" font-size="14" font-weight="400" fill="#1f2328">zenwebp <tspan fill="#59636e" font-weight="400">Rust</tspan></text>
-<rect x="230" y="160" width="42.6" height="18" rx="3" fill="#afb8c1"/>
-<text x="280.6" y="173" font-size="13" font-weight="400" fill="#1f2328">69.0 MB</text>
+<rect x="230" y="160" width="73.4" height="18" rx="3" fill="#afb8c1"/>
+<text x="311.4" y="173" font-size="13" font-weight="400" fill="#1f2328">69.0 MB</text>
 <text x="0" y="203" font-size="14" font-weight="400" fill="#1f2328">image-webp <tspan fill="#59636e" font-weight="400">Rust</tspan></text>
-<rect x="230" y="190" width="44.2" height="18" rx="3" fill="#afb8c1"/>
-<text x="282.2" y="203" font-size="13" font-weight="400" fill="#1f2328">71.6 MB</text>
+<rect x="230" y="190" width="76.2" height="18" rx="3" fill="#afb8c1"/>
+<text x="314.2" y="203" font-size="13" font-weight="400" fill="#1f2328">71.7 MB</text>
 <text x="0" y="233" font-size="14" font-weight="400" fill="#1f2328">ImageSharp <tspan fill="#59636e" font-weight="400">C#</tspan></text>
-<rect x="230" y="220" width="67.2" height="18" rx="3" fill="#afb8c1"/>
-<text x="305.2" y="233" font-size="13" font-weight="400" fill="#1f2328">108.7 MB</text>
+<rect x="230" y="220" width="115.9" height="18" rx="3" fill="#afb8c1"/>
+<text x="353.9" y="233" font-size="13" font-weight="400" fill="#1f2328">109.0 MB</text>
 <text x="0" y="263" font-size="14" font-weight="400" fill="#1f2328">jwebp <tspan fill="#59636e" font-weight="400">Java</tspan></text>
-<rect x="230" y="250" width="182.1" height="18" rx="3" fill="#afb8c1"/>
-<text x="420.1" y="263" font-size="13" font-weight="400" fill="#1f2328">294.9 MB</text>
+<rect x="230" y="250" width="326.2" height="18" rx="3" fill="#afb8c1"/>
+<text x="564.2" y="263" font-size="13" font-weight="400" fill="#1f2328">306.7 MB</text>
 <text x="0" y="293" font-size="14" font-weight="400" fill="#1f2328">TwelveMonkeys <tspan fill="#59636e" font-weight="400">Java</tspan></text>
 <rect x="230" y="280" width="420.0" height="18" rx="3" fill="#afb8c1"/>
-<text x="658.0" y="293" font-size="13" font-weight="400" fill="#1f2328">680.0 MB</text>
+<text x="658.0" y="293" font-size="13" font-weight="400" fill="#1f2328">395.0 MB</text>
 <text x="0" y="328" font-size="12" fill="#59636e">Garbage-collected runtimes (Go, C#, Java) are measured with their default settings.</text>
 </svg>

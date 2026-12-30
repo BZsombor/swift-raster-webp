@@ -1,4 +1,4 @@
-import RasterWebP
+import RasterWebPDecoder
 
 // The same program as size-empty, plus decoding, so the size difference is the decoder.
 let bytes = Array(CommandLine.arguments.joined().utf8)

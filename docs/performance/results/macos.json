@@ -3,12 +3,12 @@
     "machine": "Apple M5",
     "architecture": "arm64",
     "processors": "10",
-    "os": "macOS 26.7.3",
-    "swift": "Swift version 6.4.2",
-    "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-    "imageio-version": "macOS 26.7.3",
-    "date": "2026-11-22",
-    "swift-raster-webp-version": "0.3.0",
+    "os": "macOS 27.3.1",
+    "swift": "Swift version 6.4.4",
+    "cc": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "imageio-version": "macOS 27.3.1",
+    "date": "2026-12-30",
+    "swift-raster-webp-version": "1.0.0-rc.1",
     "name": "macos"
   },
   "libraries": [
@@ -16,7 +16,7 @@
       "id": "swift-raster-webp",
       "name": "swift-raster-webp",
       "language": "Swift",
-      "version": "0.3.0"
+      "version": "1.0.0-rc.1"
     },
     {
       "id": "libwebp",
@@ -28,7 +28,7 @@
       "id": "imageio",
       "name": "ImageIO",
       "language": "Apple",
-      "version": "macOS 26.7.3"
+      "version": "macOS 27.3.1"
     }
   ],
   "images": {
@@ -66,158 +66,158 @@
   "speed": {
     "swift-raster-webp": {
       "photo-alpha.webp": {
-        "median_ms": 257.315437,
-        "best_ms": 256.053958,
+        "median_ms": 251.56077100000002,
+        "best_ms": 251.21245900000002,
         "runs": 20,
-        "megapixels_per_second": 93.49088527479212
+        "megapixels_per_second": 95.62956857053041
       },
       "photo-lossless.webp": {
-        "median_ms": 357.77247950000003,
-        "best_ms": 357.04725,
+        "median_ms": 364.92650050000003,
+        "best_ms": 364.14200000000005,
         "runs": 20,
-        "megapixels_per_second": 67.2400740091022
+        "megapixels_per_second": 65.92189925105205
       },
       "photo-q75.webp": {
-        "median_ms": 237.73172900000003,
-        "best_ms": 237.06308400000003,
+        "median_ms": 231.97275050000002,
+        "best_ms": 231.61254100000002,
         "runs": 20,
-        "megapixels_per_second": 101.19241592694594
+        "megapixels_per_second": 103.70462887622655
       },
       "photo-q90.webp": {
-        "median_ms": 324.98006250000003,
-        "best_ms": 323.411541,
+        "median_ms": 314.68893750000007,
+        "best_ms": 314.067791,
         "runs": 20,
-        "megapixels_per_second": 74.02499653344117
+        "megapixels_per_second": 76.44580133993428
       },
       "small-lossless.webp": {
-        "median_ms": 0.89975,
-        "best_ms": 0.8427910000000001,
+        "median_ms": 0.9013960000000001,
+        "best_ms": 0.8866250000000001,
         "runs": 1000,
-        "megapixels_per_second": 72.83801055848846
+        "megapixels_per_second": 72.70500423787102
       },
       "small-q75.webp": {
-        "median_ms": 0.6198535000000001,
-        "best_ms": 0.5787500000000001,
+        "median_ms": 0.6055830000000001,
+        "best_ms": 0.5939580000000001,
         "runs": 1000,
-        "megapixels_per_second": 105.7282083589106
+        "megapixels_per_second": 108.2196825208105
       }
     },
     "libwebp": {
       "photo-alpha.webp": {
-        "median_ms": 171.563,
-        "best_ms": 171.124,
+        "median_ms": 173.889,
+        "best_ms": 173.72,
         "runs": 20,
-        "megapixels_per_second": 140.22049043208617
+        "megapixels_per_second": 138.3448521758133
       },
       "photo-lossless.webp": {
-        "median_ms": 317.7465,
-        "best_ms": 315.619,
+        "median_ms": 325.932,
+        "best_ms": 324.585,
         "runs": 20,
-        "megapixels_per_second": 75.71019035614867
+        "megapixels_per_second": 73.80879447246664
       },
       "photo-q75.webp": {
-        "median_ms": 163.734,
-        "best_ms": 162.653,
+        "median_ms": 165.576,
+        "best_ms": 165.203,
         "runs": 20,
-        "megapixels_per_second": 146.925183529383
+        "megapixels_per_second": 145.2906701454317
       },
       "photo-q90.webp": {
-        "median_ms": 248.569,
-        "best_ms": 247.519,
+        "median_ms": 251.768,
+        "best_ms": 250.864,
         "runs": 20,
-        "megapixels_per_second": 96.78056394803858
+        "megapixels_per_second": 95.55085634393569
       },
       "small-lossless.webp": {
-        "median_ms": 0.874,
-        "best_ms": 0.726,
+        "median_ms": 0.885,
+        "best_ms": 0.767,
         "runs": 1000,
-        "megapixels_per_second": 74.98398169336384
+        "megapixels_per_second": 74.05197740112993
       },
       "small-q75.webp": {
-        "median_ms": 0.421,
-        "best_ms": 0.392,
+        "median_ms": 0.423,
+        "best_ms": 0.397,
         "runs": 1000,
-        "megapixels_per_second": 155.66745843230404
+        "megapixels_per_second": 154.93144208037825
       }
     },
     "imageio": {
       "photo-alpha.webp": {
-        "median_ms": 360.20887500000003,
-        "best_ms": 359.31,
+        "median_ms": 368.95839600000005,
+        "best_ms": 368.361625,
         "runs": 20,
-        "megapixels_per_second": 66.78527285037049
+        "megapixels_per_second": 65.20151936046469
       },
       "photo-lossless.webp": {
-        "median_ms": 665.4225205,
-        "best_ms": 657.7772910000001,
+        "median_ms": 720.579729,
+        "best_ms": 717.958917,
         "runs": 20,
-        "megapixels_per_second": 36.15244038017195
+        "megapixels_per_second": 33.38513009987823
       },
       "photo-q75.webp": {
-        "median_ms": 343.900438,
-        "best_ms": 342.71587500000004,
+        "median_ms": 350.09727100000003,
+        "best_ms": 348.897625,
         "runs": 20,
-        "megapixels_per_second": 69.95236220082975
+        "megapixels_per_second": 68.71418315054503
       },
       "photo-q90.webp": {
-        "median_ms": 512.7165,
-        "best_ms": 509.81020800000005,
+        "median_ms": 521.141834,
+        "best_ms": 519.661542,
         "runs": 20,
-        "megapixels_per_second": 46.919980144972904
+        "megapixels_per_second": 46.16142176757201
       },
       "small-lossless.webp": {
-        "median_ms": 1.9402085000000002,
-        "best_ms": 1.7554580000000002,
+        "median_ms": 2.0365625000000005,
+        "best_ms": 1.833541,
         "runs": 1000,
-        "megapixels_per_second": 33.777813054627885
+        "megapixels_per_second": 32.17971459260395
       },
       "small-q75.webp": {
-        "median_ms": 0.93125,
-        "best_ms": 0.868542,
+        "median_ms": 0.9072920000000001,
+        "best_ms": 0.8772500000000001,
         "runs": 1000,
-        "megapixels_per_second": 70.37422818791946
+        "megapixels_per_second": 72.23253373776026
       }
     }
   },
   "memory": {
     "swift-raster-webp": {
       "photo-alpha.webp": {
-        "peak_mb": 101.890625,
-        "baseline_mb": 9.34375,
+        "peak_mb": 99.90625,
+        "baseline_mb": 7.3125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.778045654296875
+        "extra_mb": 0.824920654296875
       },
       "photo-lossless.webp": {
-        "peak_mb": 126.671875,
-        "baseline_mb": 31.75,
+        "peak_mb": 125.140625,
+        "baseline_mb": 29.71875,
         "output_mb": 91.76882934570312,
-        "extra_mb": 3.153045654296875
+        "extra_mb": 3.653045654296875
       },
       "photo-q75.webp": {
-        "peak_mb": 101.859375,
-        "baseline_mb": 9.34375,
+        "peak_mb": 99.890625,
+        "baseline_mb": 7.3125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.746795654296875
+        "extra_mb": 0.809295654296875
       },
       "photo-q90.webp": {
-        "peak_mb": 104.578125,
-        "baseline_mb": 12.109375,
+        "peak_mb": 102.65625,
+        "baseline_mb": 10.078125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 0.699920654296875
+        "extra_mb": 0.809295654296875
       }
     },
     "libwebp": {
       "photo-alpha.webp": {
         "peak_mb": 213.15625,
-        "baseline_mb": 4.921875,
+        "baseline_mb": 4.9375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 116.46554565429688
+        "extra_mb": 116.44992065429688
       },
       "photo-lossless.webp": {
         "peak_mb": 214.03125,
-        "baseline_mb": 27.34375,
+        "baseline_mb": 27.328125,
         "output_mb": 91.76882934570312,
-        "extra_mb": 94.91867065429688
+        "extra_mb": 94.93429565429688
       },
       "photo-q75.webp": {
         "peak_mb": 97.796875,
@@ -234,28 +234,28 @@
     },
     "imageio": {
       "photo-alpha.webp": {
-        "peak_mb": 408.390625,
-        "baseline_mb": 9.296875,
+        "peak_mb": 406.953125,
+        "baseline_mb": 7.234375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 307.3249206542969
+        "extra_mb": 307.9499206542969
       },
       "photo-lossless.webp": {
-        "peak_mb": 431.6875,
-        "baseline_mb": 31.703125,
+        "peak_mb": 430.25,
+        "baseline_mb": 29.640625,
         "output_mb": 91.76882934570312,
-        "extra_mb": 308.2155456542969
+        "extra_mb": 308.8405456542969
       },
       "photo-q75.webp": {
-        "peak_mb": 292.984375,
-        "baseline_mb": 9.296875,
+        "peak_mb": 291.625,
+        "baseline_mb": 7.234375,
         "output_mb": 91.76882934570312,
-        "extra_mb": 191.91867065429688
+        "extra_mb": 192.62179565429688
       },
       "photo-q90.webp": {
-        "peak_mb": 298.546875,
-        "baseline_mb": 12.0625,
+        "peak_mb": 297.109375,
+        "baseline_mb": 10.0,
         "output_mb": 91.76882934570312,
-        "extra_mb": 194.71554565429688
+        "extra_mb": 195.34054565429688
       }
     }
   },
