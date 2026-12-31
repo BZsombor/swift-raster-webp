@@ -31,12 +31,16 @@ enum ForwardTransforms {
     ///
     /// The modes are chosen first, on the original pixels. The residuals are then computed from
     /// the last pixel to the first, so each prediction still sees the original neighbors.
+    ///
+    /// - Parameter modePrice: The cost in bits of another mode than the one of the block to the
+    ///   left. The mode of the block above costs half as much.
     static func applyPredictor(
         to pixels: inout MutableSpan<UInt32>,
         width: Int,
         height: Int,
         blockBits: Int,
-        modes candidates: [UInt32]
+        modes candidates: [UInt32],
+        modePrice: Int
     ) -> [UInt32] {
         let columns = subsampled(width, bits: blockBits)
         let rows = subsampled(height, bits: blockBits)
@@ -45,6 +49,7 @@ enum ForwardTransforms {
         var costs = [UInt32](repeating: 0, count: 1024)
         let table = CostModel.log2Table
         let prior = CostModel.residualPrior
+        let price = UInt32(modePrice &<< 8)
 
         table.withElementSpan { table in
             prior.withElementSpan { prior in
@@ -57,6 +62,7 @@ enum ForwardTransforms {
                     let endRow = min((blockRow &+ 1) &<< blockBits, height)
                     guard firstRow < endRow else { continue }
                     for blockColumn in 0..<columns {
+                        let index = blockRow &* columns &+ blockColumn
                         let firstColumn = max(blockColumn &<< blockBits, 1)
                         let endColumn = min((blockColumn &+ 1) &<< blockBits, width)
                         guard firstColumn < endColumn else { continue }
@@ -74,7 +80,18 @@ enum ForwardTransforms {
                                 limit: .max
                             )
                             for mode in candidates where mode != previousMode {
-                                let cost = predictionCost(pixels.span, block, mode: mode, costs: costs, limit: bestCost)
+                                let isAbove = blockRow > 0 && modes[index &- columns] == 0xFF00_0000 | mode &<< 8
+                                let modeCost = isAbove ? price &>> 1 : price
+                                guard modeCost < bestCost else { continue }
+                                let cost =
+                                    modeCost
+                                    &+ predictionCost(
+                                        pixels.span,
+                                        block,
+                                        mode: mode,
+                                        costs: costs,
+                                        limit: bestCost &- modeCost
+                                    )
                                 if cost < bestCost {
                                     bestCost = cost
                                     bestMode = mode
@@ -83,7 +100,7 @@ enum ForwardTransforms {
                             return bestMode
                         }
                         previousMode = mode
-                        modes[blockRow &* columns &+ blockColumn] = 0xFF00_0000 | mode &<< 8
+                        modes[index] = 0xFF00_0000 | mode &<< 8
                         accumulateResiduals(pixels.span, block, mode: mode, into: &histogram)
 
                         pixelsSinceUpdate &+= block.rows.count &* block.columns.count

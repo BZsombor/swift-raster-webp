@@ -330,14 +330,19 @@ enum CopyCodes {
     /// The 120 short codes stand for nearby pixels in two dimensions (RFC 9649, section
     /// 3.6.2.2.1); with a narrow image several of them can mean the same distance.
     static func shortDistanceCodes(width: Int) -> [UInt8] {
-        let offsets = LosslessTables.distanceOffsets
         var codes = [UInt8](repeating: 0, count: 7 &* width &+ 9)
         for code in stride(from: 120, through: 1, by: -1) {
-            let x = Int(offsets[(code &- 1) &* 2])
-            let y = Int(offsets[(code &- 1) &* 2 &+ 1])
-            codes[max(x &+ y &* width, 1)] = UInt8(truncatingIfNeeded: code)
+            codes[distance(shortCode: code, width: width)] = UInt8(truncatingIfNeeded: code)
         }
         return codes
+    }
+
+    /// The distance in scan-line order that a short code from 1 to 120 stands for.
+    static func distance(shortCode: Int, width: Int) -> Int {
+        let offsets = LosslessTables.distanceOffsets
+        let x = Int(offsets[(shortCode &- 1) &* 2])
+        let y = Int(offsets[(shortCode &- 1) &* 2 &+ 1])
+        return max(x &+ y &* width, 1)
     }
 
     /// The distance code of a distance: its short code, or the distance plus 120.

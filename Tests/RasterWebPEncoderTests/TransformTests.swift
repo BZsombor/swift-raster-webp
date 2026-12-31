@@ -58,7 +58,8 @@ struct TransformTests {
                     width: width,
                     height: height,
                     blockBits: blockBits,
-                    modes: [UInt32(mode)]
+                    modes: [UInt32(mode)],
+                    modePrice: 0
                 )
             }
             modes.withElementSpan { modes in
@@ -77,8 +78,8 @@ struct TransformTests {
         }
     }
 
-    @Test("Chosen predictor modes are reversed by the decoder")
-    func chosenModes() {
+    @Test("Chosen predictor modes are reversed by the decoder", arguments: [0, 6])
+    func chosenModes(modePrice: Int) {
         // Random rows on the left, which predict best from the left, and random columns on the
         // right, which predict best from above.
         var generator = SplitMix64(state: 7)
@@ -92,7 +93,14 @@ struct TransformTests {
         }
         var pixels = original
         let modes = pixels.withMutableElementSpan { span in
-            ForwardTransforms.applyPredictor(to: &span, width: 70, height: 45, blockBits: 2, modes: Array(0...13))
+            ForwardTransforms.applyPredictor(
+                to: &span,
+                width: 70,
+                height: 45,
+                blockBits: 2,
+                modes: Array(0...13),
+                modePrice: modePrice
+            )
         }
         let chosen = Set(modes.map { (mode: UInt32) -> UInt32 in (mode >> 8) & 0xF })
         #expect(chosen.isSuperset(of: [1, 2]))

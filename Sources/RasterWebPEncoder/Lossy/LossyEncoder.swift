@@ -169,7 +169,7 @@ enum LossyEncoder {
         effort: WebPEncodingEffort,
         to file: inout [UInt8]
     ) throws(WebPError) {
-        let configuration = LosslessEncoder.Configuration(effort)
+        let configuration = LosslessEncoder.Configuration(alpha: effort)
         var image = try ARGBImage(pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
         image.keepOnlyAlpha()
         let choice = LosslessEncoder.chooseTransforms(for: &image, configuration: configuration) { image in

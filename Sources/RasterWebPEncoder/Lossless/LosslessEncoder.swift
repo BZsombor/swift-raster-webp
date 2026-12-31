@@ -54,11 +54,14 @@ enum LosslessEncoder {
 
         // Each choice is tried with the fastest settings, which rank the choices well enough
         // for a fraction of the time.
-        let trial = Configuration(.fast)
+        let trial = configuration.hasRedAndBlue ? Configuration(.fast) : Configuration(alpha: .fast)
         var candidates: [TransformChoice] = [
-            .spatial(subtractsGreen: false, predicts: false), .spatial(subtractsGreen: true, predicts: false),
-            .spatial(subtractsGreen: false, predicts: true), .spatial(subtractsGreen: true, predicts: true),
+            .spatial(subtractsGreen: false, predicts: false), .spatial(subtractsGreen: false, predicts: true),
         ]
+        if configuration.hasRedAndBlue {
+            candidates.insert(.spatial(subtractsGreen: true, predicts: false), at: 1)
+            candidates.append(.spatial(subtractsGreen: true, predicts: true))
+        }
         if let palette = image.pixels.withElementSpan({ Palette($0) }) {
             candidates.append(.palette(palette))
         }
@@ -119,7 +122,8 @@ enum LosslessEncoder {
                         width: width,
                         height: height,
                         blockBits: configuration.predictorBits,
-                        modes: configuration.predictorModes
+                        modes: configuration.predictorModes,
+                        modePrice: configuration.predictorModePrice
                     )
                     writeTransform(.predictor, to: &writer)
                     writer.write(UInt32(configuration.predictorBits &- 2), count: 3)
@@ -193,6 +197,12 @@ extension LosslessEncoder {
         /// The predictor's blocks are `1 << predictorBits` pixels wide and high.
         let predictorBits: Int
 
+        /// Whether the red and blue channels are used, which subtracting green can make smaller.
+        let hasRedAndBlue: Bool
+
+        /// See ``ForwardTransforms/applyPredictor(to:width:height:blockBits:modes:modePrice:)``.
+        let predictorModePrice: Int
+
         /// The size of the color transform's blocks in the same way, or `nil` for no color transform.
         let colorTransformBits: Int?
 
@@ -208,6 +218,8 @@ extension LosslessEncoder {
 
         init(_ effort: WebPEncodingEffort) {
             // Smaller blocks fit the image better and give smaller files, at some cost in speed.
+            predictorModePrice = 0
+            hasRedAndBlue = true
             switch effort.level {
             case .fast:
                 predictorModes = [11, 1, 2, 12]
@@ -241,10 +253,53 @@ extension LosslessEncoder {
                     matches: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 6),
                     cacheSizes: Array(1...10),
                     groups: .init(blockBits: 3, maximumGroups: 256, levels: 5, refines: true),
-                    optimalParse: .init(iterations: 2, chainDepth: 16, longLength: 256)
+                    optimalParse: .init(iterations: 2, chainDepth: 16, shortCodeCount: 0, longLength: 256)
                 )
                 triesTransforms = true
                 analysisRowStep = 1
+            }
+        }
+
+        /// The settings for the alpha channel, which an `ALPH` chunk stores as the green channel of
+        /// an image without red and blue.
+        ///
+        /// Its pixels hold a quarter of the data of others, so larger blocks are worth the data
+        /// that describes them. It has few different pixels, and copies are most of its file, so
+        /// every effort level chooses them by their cost.
+        init(alpha effort: WebPEncodingEffort) {
+            predictorBits = 4
+            predictorModePrice = 6
+            hasRedAndBlue = false
+            colorTransformBits = nil
+            analysisRowStep = 1
+            switch effort.level {
+            case .fast:
+                predictorModes = [11, 1, 2, 12]
+                entropy = .init(
+                    matches: .init(chainDepth: 2, shallowChainDepth: 1, lazy: false, minimumLength: 4),
+                    cacheSizes: [1, 10],
+                    groups: .init(blockBits: 5, maximumGroups: 64, levels: 3, refines: false),
+                    optimalParse: .init(iterations: 1, chainDepth: 4, shortCodeCount: 16, longLength: 64)
+                )
+                triesTransforms = false
+            case .balanced:
+                predictorModes = Array(0...13)
+                entropy = .init(
+                    matches: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 6),
+                    cacheSizes: Array(1...10),
+                    groups: .init(blockBits: 5, maximumGroups: 64, levels: 3, refines: false),
+                    optimalParse: .init(iterations: 1, chainDepth: 4, shortCodeCount: 32, longLength: 128)
+                )
+                triesTransforms = false
+            case .best:
+                predictorModes = Array(0...13)
+                entropy = .init(
+                    matches: .init(chainDepth: 16, shallowChainDepth: 1, lazy: true, minimumLength: 6),
+                    cacheSizes: Array(1...10),
+                    groups: .init(blockBits: 5, maximumGroups: 256, levels: 5, refines: true),
+                    optimalParse: .init(iterations: 2, chainDepth: 16, shortCodeCount: 64, longLength: 512)
+                )
+                triesTransforms = true
             }
         }
     }

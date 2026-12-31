@@ -84,36 +84,38 @@ struct OptimalParseTests {
                     )
                 }
 
-                let optimal = MatchFinder.optimalParse(
-                    pixels,
-                    width: width,
-                    cacheBits: cacheBits,
-                    costs: costs,
-                    shortCodes: shortCodes,
-                    settings: .init(iterations: 1, chainDepth: 16, longLength: 256)
-                )
-                var covered = 0
-                optimal.forEach(pixelCount: values.count) { position in
-                    #expect(position == covered)
-                    covered += 1
-                } copy: { position, length, distance in
-                    #expect(position == covered)
-                    #expect(distance >= 1 && distance <= position)
-                    #expect(length <= Parse.maximumLength)
-                    for offset in 0..<length {
-                        #expect(values[position + offset] == values[position - distance + offset])
+                for shortCodeCount in [0, 1, 120] {
+                    let optimal = MatchFinder.optimalParse(
+                        pixels,
+                        width: width,
+                        cacheBits: cacheBits,
+                        costs: costs,
+                        shortCodes: shortCodes,
+                        settings: .init(iterations: 1, chainDepth: 16, shortCodeCount: shortCodeCount, longLength: 256)
+                    )
+                    var covered = 0
+                    optimal.forEach(pixelCount: values.count) { position in
+                        #expect(position == covered)
+                        covered += 1
+                    } copy: { position, length, distance in
+                        #expect(position == covered)
+                        #expect(distance >= 1 && distance <= position)
+                        #expect(length <= Parse.maximumLength)
+                        for offset in 0..<length {
+                            #expect(values[position + offset] == values[position - distance + offset])
+                        }
+                        covered += length
                     }
-                    covered += length
-                }
-                #expect(covered == values.count)
+                    #expect(covered == values.count)
 
-                let optimalImage = EntropyCoder.Image(
-                    width: width,
-                    pixelCount: values.count,
-                    parse: optimal,
-                    cacheBits: cacheBits
-                )
-                #expect(cost(optimalImage, pixels, shortCodes, costs) <= cost(lazyImage, pixels, shortCodes, costs))
+                    let optimalImage = EntropyCoder.Image(
+                        width: width,
+                        pixelCount: values.count,
+                        parse: optimal,
+                        cacheBits: cacheBits
+                    )
+                    #expect(cost(optimalImage, pixels, shortCodes, costs) <= cost(lazyImage, pixels, shortCodes, costs))
+                }
             }
         }
     }
