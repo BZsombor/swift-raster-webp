@@ -16,6 +16,8 @@ RFC 6386 describes how a VP8 frame is decoded, and leaves every choice of the en
 
 **Four segments for the eye.** Errors are easier to see in smooth areas than in busy ones, so the busiest macroblocks get coarser steps. This costs a few percent in PSNR, a plain average of errors, and gains more in SSIM, which is closer to what people see. All three measures are published, also where one is worse.
 
+**The color error is passed on.** Rounding gives neighboring blocks of a smooth area errors of the same sign, which tint a whole area of a sky or a face. Every chroma block therefore passes a quarter of the error of its average on to the block on its right, and a quarter to the one below. On most smooth test gradients this made the colors 1 to 3 dB more precise, in files that were about a tenth larger. Photos of the same RGB quality became slightly smaller, those of the same brightness quality slightly larger.
+
 **A quality number like libwebp's.** The quantizer for each quality comes from a small table that was fitted to measured sizes, not to libwebp's formula. Existing habits, such as 75 for photos on the web, keep their meaning.
 
 **Integers only.** Costs, errors and choices are integers of fixed widths, so the same input gives the same file on every platform.

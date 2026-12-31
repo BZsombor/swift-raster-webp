@@ -160,13 +160,13 @@ The lossy encoder, compared with libwebp 1.6.0 on 12 photos of the Kodak set. Th
 
 | Encoder | Size | Speed | Extra memory |
 |---|---:|---:|---:|
-| libwebp `-m 4` (default) | 100% | 20.4 Mpx/s | 4.4 bytes/pixel |
+| libwebp `-m 4` (default) | 100% | 20.3 Mpx/s | 4.4 bytes/pixel |
 | libwebp `-m 6` | 99.4% | 9.6 Mpx/s | 4.3 bytes/pixel |
-| swift-raster-webp `.fast` | 100.4% | 43.1 Mpx/s | 1.2 bytes/pixel |
-| swift-raster-webp `.balanced` (default) | 97.1% | 30.8 Mpx/s | 1.2 bytes/pixel |
-| swift-raster-webp `.best` | 95.6% | 17.4 Mpx/s | 1.1 bytes/pixel |
+| swift-raster-webp `.fast` | 100.9% | 43.5 Mpx/s | 1.2 bytes/pixel |
+| swift-raster-webp `.balanced` (default) | 97.5% | 31.2 Mpx/s | 1.2 bytes/pixel |
+| swift-raster-webp `.best` | 96.2% | 17.4 Mpx/s | 1.2 bytes/pixel |
 
-By other measures and on other images the results differ, and on web pages libwebp keeps strong colors better at the same size. [The measurements](docs/performance/m7-lossy-encoder.md) list them.
+By other measures and on other images the results differ, as [the measurements](docs/performance/m7-lossy-encoder.md) show.
 
 Animations of ten lossless frames, compared with libwebp 1.6.0's `WebPAnimEncoder` in twelve kinds of changes put together from the same images, as geometric means:
 
