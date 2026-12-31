@@ -34,8 +34,8 @@ struct BlockQuantizer {
     /// 4,096, so the products fit in 32 bits and the levels in the format's 11 bits.
     @inline(always)
     func quantize(_ coefficients: CoefficientBlock) -> CoefficientBlock {
-        let products = SIMD16<UInt32>(truncatingIfNeeded: coefficients.magnitudes) &* reciprocals
-        let levels = CoefficientBlock(truncatingIfNeeded: (products &+ roundings) &>> 20)
+        let products = SIMD16<UInt32>(converting: coefficients.magnitudes) &* reciprocals
+        let levels = CoefficientBlock(converting: (products &+ roundings) &>> 20)
         let sign = coefficients &>> 15
         return (levels ^ sign) &- sign
     }
@@ -65,47 +65,47 @@ struct BlockQuantizer {
         costs: Span<UInt16>,
         choices: inout MutableSpan<SIMD4<Int16>>
     ) -> CoefficientBlock {
+        // Behind the last coefficient that rounds to more than zero, every level is zero.
         let magnitudes = coefficients.magnitudes
-        // The best cost from the next position on, for each of its contexts. A block that is
-        // coded to its last position does not end with a zero.
-        var next = SIMD4<Int64>(0, 0, 0, .max / 2)
-        // The distortion of the remaining coefficients if they are all zero.
+        let rounded = SIMD16<UInt32>(converting: magnitudes) &* reciprocals &+ 1 &<< 19
+        let nearest = CoefficientBlock(converting: rounded &>> 20)
+        let count = nearest.significantCount
+        guard count > first else { return CoefficientBlock(repeating: 0) }
+
+        // The best cost from the next position on, for each context there. A block does not end
+        // with a zero.
+        let impossible = Int64.max / 2
+        var next = SIMD4<Int64>(impossible, 0, 0, 0)
+        if count < 16 {
+            next = lambda &* TokenCosts.costsOfEnd(type: type, position: count, table: costs)
+            next[0] = impossible
+        }
+        // The distortion if every coefficient from the current position on becomes zero, without
+        // the ones that are zero anyway.
         var remainder: Int64 = 0
-        var position = 15
+        var position = count &- 1
         while position >= first {
             let magnitude = Int64(magnitudes[position])
             let step = Int64(steps[position])
-            let reciprocal = Int64(reciprocals[position])
-            let nearest = (magnitude &* reciprocal &+ 1 &<< 19) &>> 20
+            let nearest = Int(nearest[position])
             remainder &+= (magnitude &* magnitude) &<< distortionShift
 
-            var best = SIMD4<Int64>(repeating: .max)
-            var choice = SIMD4<Int16>(repeating: 0)
-            for context in 0..<3 {
-                let end = TokenCosts.costOfEnd(type: type, position: position, context: context, table: costs)
-                best[context] = remainder &+ lambda &* Int64(end)
-                choice[context] = -1
-            }
-            var level = Int(nearest)
+            // The choice of -1 ends the block.
+            var best = remainder &+ lambda &* TokenCosts.costsOfEnd(type: type, position: position, table: costs)
+            best[0] = .max
+            var choice = SIMD4<Int16>(repeating: -1)
+            var level = nearest
             while level >= 0 {
                 let error = magnitude &- Int64(level) &* step
-                let total = (error &* error) &<< distortionShift &+ next[TokenCosts.context(after: level)]
-                for context in 0..<4 {
-                    let cost = TokenCosts.cost(
-                        ofLevel: level,
-                        type: type,
-                        position: position,
-                        context: context,
-                        table: costs
-                    )
-                    let sum = total &+ lambda &* Int64(cost)
-                    if sum < best[context] {
-                        best[context] = sum
-                        choice[context] = Int16(truncatingIfNeeded: level)
-                    }
+                let rest = (error &* error) &<< distortionShift &+ next[TokenCosts.context(after: level)]
+                let total =
+                    rest &+ lambda &* TokenCosts.costs(ofLevel: level, type: type, position: position, table: costs)
+                for context in 0..<4 where total[context] < best[context] {
+                    best[context] = total[context]
+                    choice[context] = Int16(truncatingIfNeeded: level)
                 }
                 // After the nearest level and the one below it, only zero is tried.
-                level = level == Int(nearest) || level == 0 ? level &- 1 : 0
+                level = level == nearest || level == 0 ? level &- 1 : 0
             }
             next = best
             choices[position] = choice
@@ -115,7 +115,7 @@ struct BlockQuantizer {
         var levels = CoefficientBlock(repeating: 0)
         var context = context
         position = first
-        while position < 16 {
+        while position < count {
             let level = choices[position][context]
             if level < 0 { break }
             levels[position] = coefficients[position] < 0 ? 0 &- level : level
@@ -133,7 +133,7 @@ struct SegmentQuantizer {
     let chroma: BlockQuantizer
 
     /// The step of the AC coefficients of luma and chroma.
-    let acStep: Int
+    private let acStep: Int
 
     /// The distortion that is worth 1/256 bit when modes are chosen. Distortions are squared
     /// errors of pixels with 16 fraction bits, so a bit is worth `5 / 256` times the square of the
@@ -153,5 +153,16 @@ struct SegmentQuantizer {
         acStep = ac
         lambda = Int64(5 * ac * ac)
         levelLambda = Int64(3 * ac * ac)
+    }
+
+    /// Ranks a prediction before its levels are known.
+    ///
+    /// - Parameters:
+    ///   - magnitudes: The sum of the magnitudes of ``BlockTransforms/hadamardMagnitudes(_:)``.
+    ///   - bits: The cost of the mode in 1/256 bits. A bit is worth about a quarter of a step in
+    ///     a coefficient.
+    @inline(always)
+    func score(magnitudes: Int, bits: Int) -> Int64 {
+        Int64(magnitudes) &<< 9 &+ Int64(acStep) &* Int64(bits) &* 2
     }
 }

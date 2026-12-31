@@ -82,14 +82,7 @@ enum BooleanCost {
 /// The cost of every level at every position, for a set of token probabilities.
 struct TokenCosts {
     /// The costs grouped by block type, position and context.
-    ///
-    /// Besides the format's contexts, which count from 0 to 2 how large the neighboring levels
-    /// are, context 3 stands for the position after a zero. It has the probabilities of context 0,
-    /// but no branch for the end of the block, because the block cannot end there.
     let table: [UInt16]
-
-    /// The context of the position after a zero.
-    static var afterZero: Int { 3 }
 
     /// Larger levels cost about as much as this one, because their extra bits are nearly random.
     private static var largestLevel: Int { 67 }
@@ -97,22 +90,22 @@ struct TokenCosts {
     /// The entry of a group with the cost of ending the block.
     private static var end: Int { largestLevel + 1 }
     private static var groupSize: Int { largestLevel + 2 }
+    private static var contextCount: Int { 4 }
 
     init(probabilities: [UInt8]) {
-        let booleanCosts = BooleanCost.table
-        var table = [UInt16](repeating: 0, count: 4 * 16 * 4 * Self.groupSize)
-        booleanCosts.withElementSpan { booleanCosts in
+        var table = [UInt16](repeating: 0, count: 4 * 16 * Self.contextCount * Self.groupSize)
+        BooleanCost.table.withElementSpan { booleanCosts in
             for type in 0..<4 {
                 for position in 0..<16 {
-                    for context in 0..<4 {
-                        let formatContext = context == Self.afterZero ? 0 : context
+                    for context in 0..<Self.contextCount {
+                        let formatContext = context == 3 ? 0 : context
                         let tree = ((type * 8 + TokenTree.band(position)) * 3 + formatContext) * 11
                         let group = Self.group(type: type, position: position, context: context)
                         func cost(_ node: Int, _ bit: Bool) -> Int {
                             BooleanCost.cost(bit, probability: Int(probabilities[tree + node]), table: booleanCosts)
                         }
                         table[group + Self.end] = UInt16(cost(0, false))
-                        let start = context == Self.afterZero ? 0 : cost(0, true)
+                        let start = context == 0 ? 0 : cost(0, true)
                         for level in 0...Self.largestLevel {
                             // The sign takes one bit.
                             var total = start + (level > 0 ? 256 : 0)
@@ -132,29 +125,42 @@ struct TokenCosts {
 
     @inline(always)
     private static func group(type: Int, position: Int, context: Int) -> Int {
-        ((type &* 16 &+ position) &* 4 &+ context) &* groupSize
+        ((type &* 16 &+ position) &* contextCount &+ context) &* groupSize
     }
 
-    /// The context that follows a level.
+    /// The context of the first position of a block, from the number of neighboring blocks, above
+    /// and to the left, with a level that is not zero.
+    ///
+    /// The contexts are numbered differently from the format's, whose context 0 is two here: 3 at
+    /// the first position, and 0 after a zero. They share their probabilities, but a block cannot
+    /// end after a zero, so there is no branch that tells whether it does.
+    @inline(always)
+    static func firstContext(_ neighbors: Int) -> Int {
+        neighbors == 0 ? 3 : neighbors
+    }
+
+    /// The context of the position after a level.
     @inline(always)
     static func context(after magnitude: Int) -> Int {
-        magnitude == 0 ? afterZero : magnitude == 1 ? 1 : 2
+        min(magnitude, 2)
     }
 
+    /// The costs of a level for each context.
     @inline(always)
-    static func cost(
-        ofLevel magnitude: Int,
-        type: Int,
-        position: Int,
-        context: Int,
-        table: Span<UInt16>
-    ) -> Int {
-        Int(table[group(type: type, position: position, context: context) &+ min(magnitude, largestLevel)])
+    static func costs(ofLevel magnitude: Int, type: Int, position: Int, table: Span<UInt16>) -> SIMD4<Int64> {
+        let index = group(type: type, position: position, context: 0) &+ min(magnitude, largestLevel)
+        return SIMD4(
+            Int64(table[index]),
+            Int64(table[index &+ groupSize]),
+            Int64(table[index &+ 2 &* groupSize]),
+            Int64(table[index &+ 3 &* groupSize])
+        )
     }
 
+    /// The costs of ending the block for each context. After a zero, that is not possible.
     @inline(always)
-    static func costOfEnd(type: Int, position: Int, context: Int, table: Span<UInt16>) -> Int {
-        Int(table[group(type: type, position: position, context: context) &+ end])
+    static func costsOfEnd(type: Int, position: Int, table: Span<UInt16>) -> SIMD4<Int64> {
+        costs(ofLevel: 0, type: type, position: position, table: table.extracting(droppingFirst: end))
     }
 
     /// The cost of a block whose levels are in coding order.
@@ -167,18 +173,26 @@ struct TokenCosts {
         table: Span<UInt16>
     ) -> Int {
         let count = levels.significantCount
+        // The index of each level's cost.
         let magnitudes = levels.magnitudes
+        var contexts = magnitudes.limited(to: 2).movedUp
+        contexts[first] = Int16(truncatingIfNeeded: context)
+        let groups =
+            CoefficientBlock(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+            &* Int16(truncatingIfNeeded: contextCount) &+ contexts
+        let indexes =
+            groups &* Int16(truncatingIfNeeded: groupSize)
+            &+ magnitudes.limited(to: Int16(truncatingIfNeeded: largestLevel))
+        let base = group(type: type, position: 0, context: 0)
+
         var total = 0
-        var context = context
         var position = first
         while position < count {
-            let magnitude = Int(magnitudes[position])
-            total &+= cost(ofLevel: magnitude, type: type, position: position, context: context, table: table)
-            context = Self.context(after: magnitude)
+            total &+= Int(table[base &+ Int(indexes[position])])
             position &+= 1
         }
         if position < 16 {
-            total &+= costOfEnd(type: type, position: position, context: context, table: table)
+            total &+= Int(table[base &+ Int(groups[position]) &* groupSize &+ end])
         }
         return total
     }

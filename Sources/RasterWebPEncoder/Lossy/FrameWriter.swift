@@ -35,7 +35,10 @@ struct FrameWriter {
 
     /// Appends the frame to `file`. Returns `false` if the first partition is too large for the
     /// format, in which case the frame is not valid.
-    func write(to file: inout [UInt8]) -> Bool {
+    func write(
+        to file: inout [UInt8],
+        maximumFirstPartitionSize: Int = LossyEncoder.maximumFirstPartitionSize
+    ) -> Bool {
         let probabilities = TokenProbabilities(branches: countBranches())
 
         // The frame tag follows when the size of the first partition is known. Then come the start
@@ -52,7 +55,7 @@ struct FrameWriter {
         writeModes(to: &encoder)
         file = encoder.finish()
         let partitionSize = file.count - partitionOffset
-        guard partitionSize <= LossyEncoder.maximumFirstPartitionSize else { return false }
+        guard partitionSize <= maximumFirstPartitionSize else { return false }
         // A key frame of version 0 that is shown.
         let tag = partitionSize << 5 | 1 << 4
         for index in 0..<3 {

@@ -11,7 +11,7 @@ enum BlockTransforms {
     /// error in the pixels.
     @inline(always)
     static func forwardDCT(_ residual: SIMD16<Int16>) -> CoefficientBlock {
-        let r = SIMD16<Int32>(truncatingIfNeeded: residual).rows
+        let r = SIMD16<Int32>(converting: residual).rows
         // The first pass transforms columns and keeps three fraction bits.
         let first = butterfly(r.0, r.1, r.2, r.3)
         let c = SIMD16(
@@ -28,7 +28,7 @@ enum BlockTransforms {
             (second.even2 &+ 8) &>> 4,
             (second.odd3 &+ 131_072) &>> 18
         ).columns
-        return CoefficientBlock(truncatingIfNeeded: SIMD16(rows: t.0, t.1, t.2, t.3))
+        return CoefficientBlock(converting: SIMD16(rows: t.0, t.1, t.2, t.3))
     }
 
     /// One pass of the forward DCT. The odd outputs have 14 fraction bits, which the constants
@@ -52,16 +52,38 @@ enum BlockTransforms {
         )
     }
 
+    /// The sum of the magnitudes of a residual's Hadamard transform, which is four times the
+    /// orthonormal one, without the constant part, and the magnitude of that part.
+    ///
+    /// It tells about how many bits a residual takes, for a fraction of the time of the DCT. All
+    /// 16 bits suffice: the transform makes the root of the sum of squares at most 4 * 4 * 255,
+    /// and the sum of 16 magnitudes at most four times as large.
+    @inline(always)
+    static func hadamardMagnitudes(_ residual: SIMD16<Int16>) -> (sum: Int, constant: Int) {
+        @inline(always) func pass(_ x: SIMD16<Int16>) -> SIMD16<Int16> {
+            // Sums and differences of the halves, then of the quarters.
+            let sum = x.lowHalf &+ x.highHalf
+            let difference = x.lowHalf &- x.highHalf
+            let upper = SIMD8(lowHalf: sum.lowHalf, highHalf: difference.lowHalf)
+            let lower = SIMD8(lowHalf: sum.highHalf, highHalf: difference.highHalf)
+            return SIMD16(lowHalf: upper &+ lower, highHalf: upper &- lower)
+        }
+        let columns = pass(residual).columns
+        let magnitudes = pass(SIMD16(rows: columns.0, columns.1, columns.2, columns.3)).magnitudes
+        let constant = Int(magnitudes[0])
+        return (Int(magnitudes.laneSum) &- constant, constant)
+    }
+
     /// Adds the inverse DCT of `coefficients` to a prediction, section 14.4.
     @inline(always)
     static func reconstruct(_ coefficients: CoefficientBlock, over prediction: PixelBlock) -> PixelBlock {
-        let r = SIMD16<Int32>(truncatingIfNeeded: coefficients).rows
+        let r = SIMD16<Int32>(converting: coefficients).rows
         let first = inverse(r.0, r.1, r.2, r.3)
         let c = SIMD16(rows: first.0, first.1, first.2, first.3).columns
         let second = inverse(c.0, c.1, c.2, c.3)
         let t = SIMD16(rows: second.0, second.1, second.2, second.3).columns
         let residual = (SIMD16(rows: t.0, t.1, t.2, t.3) &+ 4) &>> 3
-        return (SIMD16<Int32>(truncatingIfNeeded: prediction) &+ residual).clampedToPixels
+        return (SIMD16<Int32>(converting: prediction) &+ residual).clampedToPixels
     }
 
     @inline(always)
@@ -81,12 +103,12 @@ enum BlockTransforms {
 
     /// Transforms the DC coefficients of the 16 luma blocks of a macroblock once more.
     static func forwardWalshHadamard(_ values: CoefficientBlock) -> CoefficientBlock {
-        CoefficientBlock(truncatingIfNeeded: (walshHadamard(values) &+ 1) &>> 1)
+        CoefficientBlock(converting: (walshHadamard(values) &+ 1) &>> 1)
     }
 
     /// Returns the DC coefficients of the 16 luma blocks, section 14.3.
     static func inverseWalshHadamard(_ coefficients: CoefficientBlock) -> CoefficientBlock {
-        CoefficientBlock(truncatingIfNeeded: (walshHadamard(coefficients) &+ 3) &>> 3)
+        CoefficientBlock(converting: (walshHadamard(coefficients) &+ 3) &>> 3)
     }
 
     /// The transform's matrix is symmetric up to the order of its rows, which this keeps, so both
@@ -100,7 +122,7 @@ enum BlockTransforms {
             let d = x.0 &- x.3
             return SIMD16(rows: a &+ b, c &+ d, a &- b, d &- c)
         }
-        let first = pass(SIMD16<Int32>(truncatingIfNeeded: values).rows)
+        let first = pass(SIMD16<Int32>(converting: values).rows)
         let second = pass(first.columns).columns
         return SIMD16(rows: second.0, second.1, second.2, second.3)
     }

@@ -160,6 +160,115 @@ struct LossyEncoderTests {
         }
     }
 
+    /// Every value of alpha, also with odd sizes and padding, and every pixel format.
+    @Test(arguments: [WebPPixelFormat.rgba8, .bgra8, .rgb8, .bgr8])
+    func alphaIsExact(format: WebPPixelFormat) throws {
+        let size = format.bytesPerPixel
+        for (width, height) in [(1, 1), (3, 70), (33, 17), (64, 48)] {
+            var pixels: [UInt8] = []
+            var alpha: [UInt8] = []
+            for index in 0..<(width * height) {
+                let value = UInt8(truncatingIfNeeded: index * 7)
+                pixels += [200, 100, 50, value].prefix(size)
+                alpha.append(size == 4 ? value : 255)
+                if index % width == width - 1 { pixels += [9, 9, 9, 9, 9] }
+            }
+            let bytesPerRow = width * size + 5
+            for effort in Self.efforts {
+                let file = try pixels.withElementSpan { (span) throws(WebPError) in
+                    try WebPEncoder.encodeLossy(
+                        span,
+                        width: width,
+                        height: height,
+                        bytesPerRow: bytesPerRow,
+                        pixelFormat: format,
+                        options: WebPLossyEncodingOptions(effort: effort)
+                    )
+                }
+                #expect(try WebPImageInfo(parsing: file).hasAlpha == (size == 4))
+                let image = try WebPDecoder.decode(file)
+                #expect(stride(from: 3, to: image.pixels.count, by: 4).map { image.pixels[$0] } == alpha)
+            }
+        }
+    }
+
+    /// Colors that nobody sees must not cost bits or change the visible pixels.
+    @Test func hiddenColorsDoNotMatter() throws {
+        let (width, height) = (90, 70)
+        var clean = Self.scene(width: width, height: height, seed: 5)
+        var noisy = clean
+        let noise = TestImage.noise(width: width, height: height, seed: 6)
+        for index in 0..<(width * height) where (index / 5) % 3 == 0 {
+            for channel in 0..<3 {
+                clean[index * 4 + channel] = 0
+                noisy[index * 4 + channel] = noise[index * 4 + channel]
+            }
+            clean[index * 4 + 3] = 0
+            noisy[index * 4 + 3] = 0
+        }
+        #expect(
+            try WebPEncoder.encodeLossy(clean, width: width, height: height)
+                == WebPEncoder.encodeLossy(noisy, width: width, height: height)
+        )
+
+        let invisible = [UInt8](repeating: 0, count: width * height * 4)
+        let file = try WebPEncoder.encodeLossy(invisible, width: width, height: height)
+        #expect(file.count < 150)
+        #expect(try WebPDecoder.decode(file).pixels.enumerated().allSatisfy { $0.offset % 4 != 3 || $0.element == 0 })
+    }
+
+    @Test func extremeSizesDecode() throws {
+        for (width, height) in [(16383, 1), (1, 16383), (2, 2), (31, 1)] {
+            for effort in [WebPEncodingEffort.fast, .best] {
+                let pixels = Self.scene(width: width, height: height, seed: 9)
+                let file = try WebPEncoder.encodeLossy(
+                    pixels,
+                    width: width,
+                    height: height,
+                    options: WebPLossyEncodingOptions(effort: effort)
+                )
+                let image = try WebPDecoder.decode(file)
+                #expect(image.width == width && image.height == height)
+                #expect(Self.psnr(image.pixels, pixels) > 15)
+            }
+        }
+    }
+
+    /// Every step that makes the modes of a too large image simpler produces a valid file.
+    @Test func firstPartitionStaysBelowItsLimit() throws {
+        let (width, height) = (200, 150)
+        let pixels = Self.scene(width: width, height: height, seed: 3)
+        var sizes: Set<Int> = []
+        for limit in [1 << 19 - 1, 240, 210, 160] {
+            let file = try pixels.withElementSpan { (span) throws(WebPError) in
+                try LossyEncoder.encode(
+                    span,
+                    width: width,
+                    height: height,
+                    bytesPerRow: width * 4,
+                    format: .rgba8,
+                    metadata: WebPMetadata(),
+                    options: WebPLossyEncodingOptions(),
+                    maximumFirstPartitionSize: limit
+                )
+            }
+            // The frame tag follows the headers of the file and the chunk.
+            let size = (Int(file[20]) | Int(file[21]) << 8 | Int(file[22]) << 16) >> 5
+            #expect(size <= limit)
+            sizes.insert(size)
+            #expect(Self.psnr(try WebPDecoder.decode(file).pixels, pixels) > 28, "\(limit)")
+        }
+        #expect(sizes.count == 4, "\(sizes)")
+    }
+
+    @Test func invalidInputIsRejected() {
+        #expect(throws: WebPError.self) { try WebPEncoder.encodeLossy([], width: 0, height: 0) }
+        #expect(throws: WebPError.self) { try WebPEncoder.encodeLossy([1, 2, 3], width: 1, height: 1) }
+        #expect(throws: WebPError.self) {
+            try WebPEncoder.encodeLossy([UInt8](repeating: 0, count: 16384 * 4), width: 16384, height: 1)
+        }
+    }
+
     static func psnr(_ first: [UInt8], _ second: [UInt8]) -> Double {
         var error = 0
         for index in first.indices where index % 4 != 3 {

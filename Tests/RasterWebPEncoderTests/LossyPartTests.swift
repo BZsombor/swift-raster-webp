@@ -215,16 +215,34 @@ struct LossyPartTests {
             var expected = 0
             func isCoded(_ index: Int) -> Int { blocks[index].significantCount > 0 ? 1 : 0 }
             costs.table.withElementSpan { table in
-                expected += TokenCosts.cost(blocks[0], type: 1, first: 0, context: 0, table: table)
+                expected += TokenCosts.cost(
+                    blocks[0],
+                    type: 1,
+                    first: 0,
+                    context: TokenCosts.firstContext(0),
+                    table: table
+                )
                 for block in 0..<16 {
                     let context =
                         (block < 4 ? 0 : isCoded(1 + block - 4)) + (block % 4 == 0 ? 0 : isCoded(1 + block - 1))
-                    expected += TokenCosts.cost(blocks[1 + block], type: 0, first: 1, context: context, table: table)
+                    expected += TokenCosts.cost(
+                        blocks[1 + block],
+                        type: 0,
+                        first: 1,
+                        context: TokenCosts.firstContext(context),
+                        table: table
+                    )
                 }
                 for block in 0..<8 {
                     let context =
                         (block % 4 < 2 ? 0 : isCoded(17 + block - 2)) + (block % 2 == 0 ? 0 : isCoded(17 + block - 1))
-                    expected += TokenCosts.cost(blocks[17 + block], type: 2, first: 0, context: context, table: table)
+                    expected += TokenCosts.cost(
+                        blocks[17 + block],
+                        type: 2,
+                        first: 0,
+                        context: TokenCosts.firstContext(context),
+                        table: table
+                    )
                 }
             }
             #expect(written == expected)

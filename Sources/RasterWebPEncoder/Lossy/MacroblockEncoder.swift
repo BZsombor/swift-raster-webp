@@ -10,7 +10,7 @@ internal import RasterWebPCore
 struct MacroblockEncoder {
     /// What the encoder tries, see ``LossyEncoder/Configuration``.
     struct Effort {
-        /// How many of the subblock modes with the smallest residuals are tried completely.
+        /// How many of the subblock modes with the smallest residuals are tried completely, up to 4.
         let subblockCandidates: Int
 
         /// Whether levels are chosen for the best balance of distortion and size.
@@ -116,11 +116,7 @@ struct MacroblockEncoder {
         var whole = Candidate(levelCount: 17, blockCount: 16)
         var subblocks = Candidate(levelCount: 16, blockCount: 16)
         var chroma = Candidate(levelCount: 8, blockCount: 8)
-        var bestChroma = Candidate(levelCount: 8, blockCount: 8)
         var coefficients = [CoefficientBlock](repeating: CoefficientBlock(repeating: 0), count: 16)
-        var bestCoefficients = [CoefficientBlock](repeating: CoefficientBlock(repeating: 0), count: 16)
-        var predictions = [PixelBlock](repeating: PixelBlock(repeating: 0), count: 10)
-        var scores = [Int64](repeating: 0, count: 10)
         var choices = [SIMD4<Int16>](repeating: SIMD4(repeating: 0), count: 16)
     }
 
@@ -166,11 +162,11 @@ struct MacroblockEncoder {
         let secondOrder: UInt16 = 1 << 8
         if subblockModes != nil {
             nonzeroAbove[column] =
-                nonzeroAbove[column] & secondOrder | scratch.subblocks.nonzeroAbove | scratch.bestChroma.nonzeroAbove
-            nonzeroLeft = nonzeroLeft & secondOrder | scratch.subblocks.nonzeroLeft | scratch.bestChroma.nonzeroLeft
+                nonzeroAbove[column] & secondOrder | scratch.subblocks.nonzeroAbove | scratch.chroma.nonzeroAbove
+            nonzeroLeft = nonzeroLeft & secondOrder | scratch.subblocks.nonzeroLeft | scratch.chroma.nonzeroLeft
         } else {
-            nonzeroAbove[column] = scratch.whole.nonzeroAbove | scratch.bestChroma.nonzeroAbove
-            nonzeroLeft = scratch.whole.nonzeroLeft | scratch.bestChroma.nonzeroLeft
+            nonzeroAbove[column] = scratch.whole.nonzeroAbove | scratch.chroma.nonzeroAbove
+            nonzeroLeft = scratch.whole.nonzeroLeft | scratch.chroma.nonzeroLeft
         }
 
         append(
@@ -199,7 +195,7 @@ struct MacroblockEncoder {
             levels.allSatisfy { $0.significantCount == 0 }
         }
         let luma = subblockModes == nil ? scratch.whole.levels : scratch.subblocks.levels
-        let isEmpty = isEmpty(luma) && isEmpty(scratch.bestChroma.levels)
+        let isEmpty = isEmpty(luma) && isEmpty(scratch.chroma.levels)
         store.append(
             lumaMode: lumaMode,
             subblockModes: subblockModes,
@@ -214,7 +210,7 @@ struct MacroblockEncoder {
         for block in 0..<16 {
             store.appendLevels(luma[block], first: subblockModes == nil ? 1 : 0)
         }
-        for levels in scratch.bestChroma.levels {
+        for levels in scratch.chroma.levels {
             store.appendLevels(levels, first: 0)
         }
     }
@@ -222,7 +218,7 @@ struct MacroblockEncoder {
     /// Keeps the bottom and right pixels for the macroblocks below and to the right.
     private mutating func updateEdges(_ scratch: Scratch, column: Int, usesSubblocks: Bool) {
         let luma = usesSubblocks ? scratch.subblocks.pixels : scratch.whole.pixels
-        let chroma = scratch.bestChroma.pixels
+        let chroma = scratch.chroma.pixels
         let base = 4 * column
         corners[0] = lumaAbove[base + 3][3]
         corners[1] = chromaAbove[base + 1][3]
@@ -307,25 +303,24 @@ struct MacroblockEncoder {
         for mode in effort.modePrice == nil ? [.dc] : MacroblockMode.allCases {
             var score = 0
             for block in 0..<16 {
-                let coefficients = BlockTransforms.forwardDCT(source[block].residual(from: tile(mode, block)))
-                let magnitudes = coefficients.magnitudes
-                score &+= 3 &* Int(magnitudes.laneSum) &- 2 &* Int(magnitudes[0])
-                scratch.coefficients[block] = coefficients
+                let magnitudes = BlockTransforms.hadamardMagnitudes(source[block].residual(from: tile(mode, block)))
+                score &+= 3 &* magnitudes.sum &+ magnitudes.constant
             }
             if score < best.score {
                 best = (mode, score)
-                swap(&scratch.coefficients, &scratch.bestCoefficients)
             }
         }
         let mode = best.mode
 
         var averages = CoefficientBlock(repeating: 0)
         for block in 0..<16 {
-            averages[block] = scratch.bestCoefficients[block][0]
+            let coefficients = BlockTransforms.forwardDCT(source[block].residual(from: tile(mode, block)))
+            averages[block] = coefficients[0]
+            scratch.coefficients[block] = coefficients
         }
         var above = nonzeroAbove[column]
         var left = nonzeroLeft
-        let context = Int(above &>> 8 & 1 &+ left &>> 8 & 1)
+        let context = Self.context(above: above, left: left, aboveBit: 8, leftBit: 8)
         let secondOrder = levels(
             BlockTransforms.forwardWalshHadamard(averages).inCodingOrder,
             quantizer: quantizer.secondOrder,
@@ -347,7 +342,7 @@ struct MacroblockEncoder {
         var cost = mode.lumaCost &+ TokenCosts.cost(secondOrder, type: 1, first: 0, context: context, table: costs)
         var error = 0
         for block in 0..<16 {
-            var coefficients = scratch.bestCoefficients[block].inCodingOrder
+            var coefficients = scratch.coefficients[block].inCodingOrder
             coefficients[0] = 0
             let context = Self.context(above: above, left: left, aboveBit: block & 3, leftBit: block &>> 2)
             let levels = levels(
@@ -397,6 +392,7 @@ struct MacroblockEncoder {
         scratch: inout Scratch
     ) -> SIMD16<UInt8>? {
         guard let modePrice = effort.modePrice else { return nil }
+        let candidateCount = effort.subblockCandidates
         let base = 4 * column
         // Every row of blocks uses the pixels above the macroblock to the right, because the
         // ones next to it are not decoded yet, section 12.3.
@@ -426,30 +422,36 @@ struct MacroblockEncoder {
             let modeLeft = Int(x == 0 ? modesLeft[y] : modes[block &- 1])
             let modeGroup = SubblockModeCosts.group(above: modeAbove, left: modeLeft)
 
-            // Rank the modes by the sum of their coefficients and the cost of the mode. The square
-            // root of lambda, about a quarter of the step, relates bits to such sums.
+            // Rank the modes by the size of their residuals and the cost of the mode.
+            var candidates = SIMD4<Int64>(repeating: .max)
+            var candidateModes = SIMD4<Int32>(repeating: 0)
             for mode in 0..<IntraPrediction.subblockModeCount {
                 let prediction = edges.prediction(mode)
-                let coefficients = BlockTransforms.forwardDCT(source[block].residual(from: prediction))
-                scratch.predictions[mode] = prediction
-                scratch.coefficients[mode] = coefficients
+                let magnitudes = BlockTransforms.hadamardMagnitudes(source[block].residual(from: prediction))
                 let modeCost = Int(modeCosts[modeGroup &+ mode]) &* modePrice
-                scratch.scores[mode] =
-                    Int64(coefficients.magnitudes.laneSum) &<< 8
-                    &+ (Int64(quantizer.acStep) &* Int64(modeCost) &* 135) &>> 8
+                let score = quantizer.score(magnitudes: magnitudes.sum &+ magnitudes.constant, bits: modeCost)
+                // Insert it if it is among the best ones so far.
+                var place = candidateCount
+                while place > 0, score < candidates[place &- 1] {
+                    place &-= 1
+                    if place &+ 1 < candidateCount {
+                        candidates[place &+ 1] = candidates[place]
+                        candidateModes[place &+ 1] = candidateModes[place]
+                    }
+                }
+                if place < candidateCount {
+                    candidates[place] = score
+                    candidateModes[place] = Int32(truncatingIfNeeded: mode)
+                }
             }
 
             let context = Self.context(above: above, left: left, aboveBit: x, leftBit: y)
             var best = (cost: Int64.max, mode: 0)
-            for _ in 0..<effort.subblockCandidates {
-                var mode = 0
-                for other in 1..<IntraPrediction.subblockModeCount where scratch.scores[other] < scratch.scores[mode] {
-                    mode = other
-                }
-                scratch.scores[mode] = .max
-
+            for candidate in 0..<candidateCount {
+                let mode = Int(candidateModes[candidate])
+                let prediction = edges.prediction(mode)
                 let levels = levels(
-                    scratch.coefficients[mode].inCodingOrder,
+                    BlockTransforms.forwardDCT(source[block].residual(from: prediction)).inCodingOrder,
                     quantizer: quantizer.luma,
                     type: 3,
                     first: 0,
@@ -461,7 +463,7 @@ struct MacroblockEncoder {
                 )
                 let pixels = BlockTransforms.reconstruct(
                     quantizer.luma.dequantize(levels).inRasterOrder,
-                    over: scratch.predictions[mode]
+                    over: prediction
                 )
                 let bits =
                     Int(modeCosts[modeGroup &+ mode]) &* modePrice
@@ -493,7 +495,7 @@ struct MacroblockEncoder {
 
     // MARK: - Chroma
 
-    /// Encodes the chroma with its best mode into `scratch.bestChroma`.
+    /// Encodes the chroma with its best mode into `scratch.chroma`.
     private func encodeChroma(
         _ source: Span<PixelBlock>,
         column: Int,
@@ -512,71 +514,79 @@ struct MacroblockEncoder {
         }
         let averages = (average(0), average(2))
 
-        var best = (mode: MacroblockMode.dc, cost: Int64.max)
+        @inline(always) func tile(_ mode: MacroblockMode, _ block: Int) -> PixelBlock {
+            let plane = block &>> 2
+            return IntraPrediction.macroblockTile(
+                mode,
+                above: chromaAbove[base &+ 2 &* plane &+ block & 1],
+                left: chromaLeft[2 &* plane &+ block &>> 1 & 1],
+                corner: corners[1 &+ plane],
+                average: plane == 0 ? averages.0 : averages.1
+            )
+        }
+
+        var best = (mode: MacroblockMode.dc, score: Int64.max)
         for mode in effort.modePrice == nil ? [.dc] : MacroblockMode.allCases {
-            var above = nonzeroAbove[column]
-            var left = nonzeroLeft
-            var cost = mode.chromaCost
-            var error = 0
+            var sum = 0
             for block in 0..<8 {
-                let isV = block >= 4
-                let edge = (isV ? 2 : 0)
-                let prediction = IntraPrediction.macroblockTile(
-                    mode,
-                    above: chromaAbove[base &+ edge &+ block & 1],
-                    left: chromaLeft[edge &+ block &>> 1 & 1],
-                    corner: corners[isV ? 2 : 1],
-                    average: isV ? averages.1 : averages.0
+                let magnitudes = BlockTransforms.hadamardMagnitudes(
+                    source[16 &+ block].residual(from: tile(mode, block))
                 )
-                let bits = (above: 4 &+ edge &+ block & 1, left: 4 &+ edge &+ block &>> 1 & 1)
-                let context = Self.context(above: above, left: left, aboveBit: bits.above, leftBit: bits.left)
-                let coefficients = BlockTransforms.forwardDCT(source[16 &+ block].residual(from: prediction))
-                // A chroma pixel covers four pixels of the image, so its errors count twice as much.
-                let levels = levels(
-                    coefficients.inCodingOrder,
-                    quantizer: quantizer.chroma,
-                    type: 2,
-                    first: 0,
-                    context: context,
-                    distortionShift: 15,
-                    lambda: quantizer.levelLambda,
-                    costs: costs,
-                    choices: &scratch.choices
-                )
-                cost &+= TokenCosts.cost(levels, type: 2, first: 0, context: context, table: costs)
-                Self.setNonzero(
-                    levels.significantCount > 0,
-                    above: &above,
-                    left: &left,
-                    aboveBit: bits.above,
-                    leftBit: bits.left
-                )
-                let pixels = BlockTransforms.reconstruct(
-                    quantizer.chroma.dequantize(levels).inRasterOrder,
-                    over: prediction
-                )
-                error &+= source[16 &+ block].squaredError(to: pixels)
-                scratch.chroma.levels[block] = levels
-                scratch.chroma.pixels[block] = pixels
+                sum &+= magnitudes.sum &+ magnitudes.constant
             }
-            let total = Int64(error) &<< 17 &+ quantizer.lambda &* Int64(cost)
-            if total < best.cost {
-                best = (mode, total)
-                scratch.chroma.nonzeroAbove = above & 0xF0
-                scratch.chroma.nonzeroLeft = left & 0xF0
-                swap(&scratch.chroma, &scratch.bestChroma)
+            let score = quantizer.score(magnitudes: sum, bits: mode.chromaCost)
+            if score < best.score {
+                best = (mode, score)
             }
         }
+
+        var above = nonzeroAbove[column]
+        var left = nonzeroLeft
+        for block in 0..<8 {
+            // The bits of U start at 4, and those of V at 6.
+            let first = 4 &+ block &>> 2 &* 2
+            let aboveBit = first &+ block & 1
+            let leftBit = first &+ block &>> 1 & 1
+            let prediction = tile(best.mode, block)
+            // A chroma pixel covers four pixels of the image, so its errors count twice as much.
+            let levels = levels(
+                BlockTransforms.forwardDCT(source[16 &+ block].residual(from: prediction)).inCodingOrder,
+                quantizer: quantizer.chroma,
+                type: 2,
+                first: 0,
+                context: Self.context(above: above, left: left, aboveBit: aboveBit, leftBit: leftBit),
+                distortionShift: 15,
+                lambda: quantizer.levelLambda,
+                costs: costs,
+                choices: &scratch.choices
+            )
+            Self.setNonzero(
+                levels.significantCount > 0,
+                above: &above,
+                left: &left,
+                aboveBit: aboveBit,
+                leftBit: leftBit
+            )
+            scratch.chroma.levels[block] = levels
+            scratch.chroma.pixels[block] = BlockTransforms.reconstruct(
+                quantizer.chroma.dequantize(levels).inRasterOrder,
+                over: prediction
+            )
+        }
+        scratch.chroma.nonzeroAbove = above & 0xF0
+        scratch.chroma.nonzeroLeft = left & 0xF0
         return best.mode
     }
 
     // MARK: - Contexts
 
-    /// The number of neighboring blocks, above and to the left, with a level that is not zero.
+    /// The context of a block, from the bits of its neighbors.
     @inline(always)
     private static func context(above: UInt16, left: UInt16, aboveBit: Int, leftBit: Int) -> Int {
-        Int(above &>> UInt16(truncatingIfNeeded: aboveBit) & 1)
-            &+ Int(left &>> UInt16(truncatingIfNeeded: leftBit) & 1)
+        TokenCosts.firstContext(
+            Int(above &>> UInt16(truncatingIfNeeded: aboveBit) & 1)
+                &+ Int(left &>> UInt16(truncatingIfNeeded: leftBit) & 1)
+        )
     }
 
     @inline(always)

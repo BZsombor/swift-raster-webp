@@ -21,7 +21,7 @@ enum LossyEncoder {
                 optimizesLevels = false
                 activityWeight = 38
             case .balanced:
-                subblockCandidates = 2
+                subblockCandidates = 4
                 optimizesLevels = false
                 activityWeight = 38
             case .best:
@@ -36,6 +36,8 @@ enum LossyEncoder {
     static var maximumFirstPartitionSize: Int { 1 << 19 - 1 }
 
     /// Encodes the caller's pixels and returns the complete file.
+    ///
+    /// - Parameter maximumFirstPartitionSize: Only tests use another limit than the format's.
     static func encode(
         _ pixels: Span<UInt8>,
         width: Int,
@@ -43,7 +45,8 @@ enum LossyEncoder {
         bytesPerRow: Int,
         format: WebPPixelFormat,
         metadata: WebPMetadata,
-        options: WebPLossyEncodingOptions
+        options: WebPLossyEncodingOptions,
+        maximumFirstPartitionSize: Int = Self.maximumFirstPartitionSize
     ) throws(WebPError) -> [UInt8] {
         try ARGBImage.validate(pixels.count, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
         let container = try RIFFWriter(width: width, height: height, metadata: metadata)
@@ -72,7 +75,7 @@ enum LossyEncoder {
         let frameOffset = file.count
         // The modes of a very large image may not fit in the first partition. Then its subblock
         // modes get more expensive until they do. Without them it always fits: 1024x1024
-        // macroblocks with the DC mode take less than 450,000 bytes.
+        // macroblocks with the DC mode take about 450,000 bytes.
         for modePrice in [1, 4, 16, nil] {
             let isSimple = modePrice == nil
             let segments =
@@ -94,7 +97,7 @@ enum LossyEncoder {
                 segments: segments,
                 skipsEmptyMacroblocks: !isSimple
             )
-            if frame.write(to: &file) { break }
+            if frame.write(to: &file, maximumFirstPartitionSize: maximumFirstPartitionSize) { break }
             file.removeSubrange(frameOffset...)
         }
         RIFFWriter.endChunk(at: chunkOffset, in: &file)

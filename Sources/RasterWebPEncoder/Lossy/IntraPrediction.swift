@@ -71,8 +71,8 @@ enum IntraPrediction {
 
     @inline(always)
     private static func trueMotion(above: PixelEdge, left: PixelEdge, corner: UInt8) -> PixelBlock {
-        let columns = SIMD16<Int32>(truncatingIfNeeded: PixelBlock(rows: above, above, above, above))
-        let rows = SIMD16<Int32>(truncatingIfNeeded: repeatedColumn(left))
+        let columns = SIMD16<Int32>(converting: PixelBlock(rows: above, above, above, above))
+        let rows = SIMD16<Int32>(converting: repeatedColumn(left))
         return (columns &+ rows &- Int32(corner)).clampedToPixels
     }
 
@@ -111,11 +111,11 @@ enum IntraPrediction {
             let next = PixelBlock(
                 e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15], e[15]
             )
-            let wide = SIMD16<UInt16>(truncatingIfNeeded: e)
-            let sum = wide &+ SIMD16<UInt16>(truncatingIfNeeded: next)
-            pairs = PixelBlock(truncatingIfNeeded: (sum &+ 1) &>> 1)
+            let wide = SIMD16<UInt16>(converting: e)
+            let sum = wide &+ SIMD16<UInt16>(converting: next)
+            pairs = PixelBlock(converting: (sum &+ 1) &>> 1)
             triples = PixelBlock(
-                truncatingIfNeeded: (sum &+ wide &+ SIMD16<UInt16>(truncatingIfNeeded: previous) &+ 2) &>> 2
+                converting: (sum &+ wide &+ SIMD16<UInt16>(converting: previous) &+ 2) &>> 2
             )
         }
 

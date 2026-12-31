@@ -126,7 +126,7 @@ struct BaseQuantizer {
     /// large. At these values, photos have the size and the structural similarity that users
     /// know from libwebp at the same quality.
     private static let indexes: [(quality: Int, index: Int)] = [
-        (0, 1000), (5, 830), (10, 730), (20, 605), (30, 517), (40, 428), (50, 360), (60, 308),
+        (0, 1180), (5, 830), (10, 730), (20, 605), (30, 517), (40, 428), (50, 360), (60, 308),
         (70, 261), (75, 238), (80, 178), (85, 126), (90, 74), (95, 25), (100, 0),
     ]
 
