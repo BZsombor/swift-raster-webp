@@ -28,7 +28,8 @@ enum LosslessEncoder {
         write(&image, choice: choice, configuration: configuration, to: &writer)
         file = writer.finish()
         RIFFWriter.endChunk(at: chunkOffset, in: &file)
-        return try container.finish(file)
+        try container.finish(&file)
+        return file
     }
 
     /// Chooses the transforms for an image, which is the same afterwards.

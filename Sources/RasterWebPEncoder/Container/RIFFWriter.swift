@@ -76,7 +76,7 @@ struct RIFFWriter {
     }
 
     /// Completes a file that starts with ``header(hasAlpha:)`` and continues with the image data.
-    func finish(_ file: consuming [UInt8]) throws(WebPError) -> [UInt8] {
+    func finish(_ file: inout [UInt8]) throws(WebPError) {
         try Self.checkSize(UInt64(file.count) &+ Self.chunkByteCount(exif) &+ Self.chunkByteCount(xmp))
         if let exif {
             Self.appendChunk("EXIF", exif, to: &file)
@@ -86,7 +86,6 @@ struct RIFFWriter {
         }
         // checkSize keeps the size within 32 bits.
         Self.store(UInt32(file.count &- 8), in: &file, at: 4)
-        return file
     }
 
     /// Appends the header of a chunk whose payload the caller appends next.

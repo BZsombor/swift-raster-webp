@@ -239,7 +239,23 @@ struct AnimationEncoderTests {
                 try WebPAnimationEncoder(width: width, height: height, loopCount: loopCount)
             }
         }
-        #expect(throws: WebPError(.noFrames)) { try WebPAnimationEncoder(width: 1, height: 1).finish() }
+    }
+
+    @Test("Finishing starts another animation with the same settings")
+    func startingOver() throws {
+        var encoder = try WebPAnimationEncoder(width: 31, height: 23)
+        #expect(throws: WebPError(.noFrames)) { try encoder.finish() }
+        let expected = try Self.encode(Self.frames, width: 31, height: 23)
+        for _ in 0..<2 {
+            for frame in Self.frames {
+                try encoder.appendLossless(frame, duration: .milliseconds(40))
+            }
+            #expect(try encoder.finish() == expected)
+            #expect(encoder.frameCount == 0)
+        }
+        // Without the first frames, the canvas is transparent again and no alpha is left over.
+        try encoder.appendLossless(TestImage.solid(width: 31, height: 23), duration: .zero)
+        #expect(try !WebPImageInfo(parsing: encoder.finish()).hasAlpha)
     }
 
     @Test("A rejected frame leaves the encoder as it was")
@@ -272,7 +288,7 @@ struct AnimationEncoderTests {
     func copies() throws {
         var encoder = try WebPAnimationEncoder(width: 31, height: 23)
         try encoder.appendLossless(Self.frames[0], duration: .milliseconds(40))
-        let copy = encoder
+        var copy = encoder
         try encoder.appendLossless(Self.frames[4], duration: .milliseconds(40))
         try encoder.appendLossless([UInt8](repeating: 0, count: 31 * 23 * 4), duration: .milliseconds(40))
         #expect(try copy.finish() == Self.encode([Self.frames[0]], width: 31, height: 23))

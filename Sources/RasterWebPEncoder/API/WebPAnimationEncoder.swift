@@ -196,14 +196,14 @@ public struct WebPAnimationEncoder: Sendable {
         }
     }
 
-    /// Returns the complete file.
+    /// Returns the complete file and starts over, without frames, for another animation with the
+    /// same settings.
     ///
     /// - Throws: A `WebPError` if the animation has no frames.
-    public consuming func finish() throws(WebPError) -> [UInt8] {
+    public mutating func finish() throws(WebPError) -> [UInt8] {
         guard !frames.isEmpty else {
             throw WebPError(.noFrames)
         }
-        canvas = []
         var file = container.header(hasAlpha: hasAlpha)
         file.reserveCapacity(Int(clamping: container.overheadByteCount &+ frameByteCount))
         for index in frames.indices {
@@ -211,7 +211,15 @@ public struct WebPAnimationEncoder: Sendable {
             file += frames[index]
             frames[index] = []
         }
-        return try container.finish(file)
+        try container.finish(&file)
+
+        frames = []
+        frameByteCount = 0
+        hasAlpha = false
+        lastArea = nil
+        endTime = .zero
+        canvas.withMutableElementSpan { $0.update(repeating: 0) }
+        return file
     }
 }
 
