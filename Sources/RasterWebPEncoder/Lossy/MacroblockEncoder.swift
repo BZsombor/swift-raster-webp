@@ -428,10 +428,15 @@ struct MacroblockEncoder {
             let modeLeft = Int(x == 0 ? modesLeft[y] : modes[block &- 1])
             let modeGroup = SubblockModeCosts.group(above: modeAbove, left: modeLeft)
 
+            // At the borders of the image, the horizontal and the vertical mode mix the constant
+            // pixels outside of it into the first row or column. This would show as a faint line
+            // where a frame of an animation ends. The TrueMotion mode predicts the same without it.
+            let skippedMode = row == 0 && y == 0 ? 3 : column == 0 && x == 0 ? 2 : -1
+
             // Rank the modes by the size of their residuals and the cost of the mode.
             var candidates = SIMD4<Int64>(repeating: .max)
             var candidateModes = SIMD4<Int32>(repeating: 0)
-            for mode in 0..<IntraPrediction.subblockModeCount {
+            for mode in 0..<IntraPrediction.subblockModeCount where mode != skippedMode {
                 let prediction = edges.prediction(mode)
                 let magnitudes = BlockTransforms.hadamardMagnitudes(source[block].residual(from: prediction))
                 let modeCost = Int(modeCosts[modeGroup &+ mode]) &* modePrice
