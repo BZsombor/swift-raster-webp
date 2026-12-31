@@ -43,7 +43,9 @@ Encode an image. Its color space is stored as an ICC profile, unless it is sRGB:
 let file = try WebPEncoder.encodeLossless(image)
 ```
 
-Images with eight bits per component, RGB colors and no premultiplied alpha are stored exactly. Premultiplied, deeper and other images are converted first.
+`encodeLossy(_:metadata:options:)` makes much smaller files for photos.
+
+With the lossless method, images with eight bits per component, RGB colors and no premultiplied alpha are stored exactly. Premultiplied, deeper and other images are converted first.
 
 The EXIF orientation of a file is not applied to the image. `WebPMetadata` returns the EXIF metadata.
 
