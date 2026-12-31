@@ -8,6 +8,8 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 - `WebPAnimationEncoder`, which writes animations with lossless frames, a loop count and metadata. It takes images of the whole canvas and stores only what changes between them, and every frame decodes to exactly its pixels. Durations are `Duration` values, whose rounding errors do not add up.
 - `WebPAnimationEncoder.appendLossless` for a `CGImage`, in `RasterWebPCoreGraphics`.
+- `WebPEncoder.encodeLossy`, which writes lossy (VP8) images with a quality from 0 to 100, three effort levels, exact transparency and metadata. The same input gives the same file on every platform.
+- `WebPEncoder.encodeLossy` for a `CGImage`, in `RasterWebPCoreGraphics`.
 
 ### Changed
 

@@ -4,7 +4,7 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
-It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images and animations. Lossy encoding is not supported.
+It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless and lossy images, and animations with lossless frames.
 
 ## Requirements
 
@@ -78,6 +78,13 @@ let file = try WebPEncoder.encodeLossless(
 let again = try WebPEncoder.encodeLossless(try WebPDecoder.decode(bytes))
 ```
 
+Encode a photo with loss, which makes a much smaller file that looks similar. Transparency stays exact:
+
+```swift
+let options = WebPLossyEncodingOptions(quality: 80)    // from 0 to 100, 75 by default
+let file = try WebPEncoder.encodeLossy(pixels, width: 640, height: 480, options: options)
+```
+
 Encode an animation from images of the whole canvas. Only what changes between two frames is stored, and every frame decodes to exactly its pixels:
 
 ```swift
@@ -149,6 +156,18 @@ The lossless encoder, compared with libwebp 1.6.0 on 147 icons, screenshots, pho
 
 libwebp still writes smaller icons. Two of the encoder's loops skip bounds checks after checking their ranges up front; [the encoder's measurements](docs/performance/m5-vp8l-encoder.md) cover each category, the method and the binary size.
 
+The lossy encoder, compared with libwebp 1.6.0 on 12 photos of the Kodak set. The size is that of files that are equally close to the original, by their structural similarity (SSIM), an automatic measure:
+
+| Encoder | Size | Speed | Extra memory |
+|---|---:|---:|---:|
+| libwebp `-m 4` (default) | 100% | 20.4 Mpx/s | 4.4 bytes/pixel |
+| libwebp `-m 6` | 99.4% | 9.6 Mpx/s | 4.3 bytes/pixel |
+| swift-raster-webp `.fast` | 100.4% | 43.1 Mpx/s | 1.2 bytes/pixel |
+| swift-raster-webp `.balanced` (default) | 97.1% | 30.8 Mpx/s | 1.2 bytes/pixel |
+| swift-raster-webp `.best` | 95.6% | 17.4 Mpx/s | 1.1 bytes/pixel |
+
+By other measures and on other images the results differ, and on web pages libwebp keeps strong colors better at the same size. [The measurements](docs/performance/m7-lossy-encoder.md) list them.
+
 Animations of ten lossless frames, compared with libwebp 1.6.0's `WebPAnimEncoder` in twelve kinds of changes put together from the same images, as geometric means:
 
 | Encoder | Size | Time | Extra memory |
@@ -170,10 +189,11 @@ These are not recordings, and real animations can give other results. [The measu
 - [x] Lossless encoding (VP8L) with metadata
 - [ ] The 1.0 release
 - [x] Animation encoding with lossless frames
+- [x] Lossy encoding (VP8) with alpha
 
 Ideas for later versions, without a schedule or a promise:
 
-- [ ] Lossy encoding (VP8) with alpha, for images and animations
+- [ ] Lossy frames in encoded animations
 - [ ] Decoding a file while it arrives
 - [ ] Decoding row by row, for thumbnails of large images
 

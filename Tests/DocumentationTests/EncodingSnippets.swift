@@ -42,6 +42,12 @@ struct EncodingSnippets {
         #expect(!file.isEmpty && !again.isEmpty)
     }
 
+    @Test func lossy() throws {
+        let options = WebPLossyEncodingOptions(quality: 80)  // from 0 to 100, 75 by default
+        let file = try WebPEncoder.encodeLossy(pixels, width: 640, height: 480, options: options)
+        #expect(try WebPImageInfo(parsing: file).compression == .lossy)
+    }
+
     @Test func animation() throws {
         let images = [try WebPImage(pixels: pixels, width: 640, height: 480)]
         var encoder = try WebPAnimationEncoder(width: 640, height: 480)

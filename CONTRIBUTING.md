@@ -67,7 +67,7 @@ swift run -c release --package-path Tools webp-tools differential 500
 swift run -c release --package-path Tools webp-tools animation-differential 200
 ```
 
-Check the encoder's files with libwebp's `dwebp` and `webpmux`, and on macOS with ImageIO. The first command encodes random images with random options, the second random animations, which `WebPAnimDecoder` renders, and the third every combination of metadata:
+Check the encoder's files with libwebp's `dwebp` and `webpmux`, and on macOS with ImageIO. The first command encodes random images with random options, the second encodes them with loss, where `dwebp` must decode the same pixels as this package, the third encodes random animations, which `WebPAnimDecoder` renders, and the last every combination of metadata:
 
 ```bash
 swift run -c release --package-path Tools webp-tools encoder-differential 500
@@ -85,12 +85,13 @@ swift run -c release --package-path Tools webp-tools speed image.webp
 swift run -c release --package-path Tools webp-tools animation-speed animation.webp
 ```
 
-The encoder is measured on a corpus of 147 icons, screenshots, photos and textures, mostly from the [QOI benchmark suite](https://qoiformat.org/benchmark/). The script downloads the 1.1 GB archive once, keeps only the chosen images with their license files in `.corpus/encoder/`, and deletes the archive. Then compare with libwebp's lossless encoder at its `cwebp -z` levels. The comparison compiles `Tools/Oracle/encoder-oracle.c`, so it needs the libwebp development files (`libwebpmux`), and it keeps libwebp's results in the cache file between runs. The last command compares animations put together from the same images:
+The encoder is measured on a corpus of 147 icons, screenshots, photos and textures, mostly from the [QOI benchmark suite](https://qoiformat.org/benchmark/). The script downloads the 1.1 GB archive once, keeps only the chosen images with their license files in `.corpus/encoder/`, and deletes the archive. Then compare with libwebp's lossless encoder at its `cwebp -z` levels. The comparison compiles `Tools/Oracle/encoder-oracle.c`, so it needs the libwebp development files (`libwebpmux`), and it keeps libwebp's results in the cache file between runs. The third command compares animations put together from the same images, and the last one compares lossy files at equal quality:
 
 ```bash
 ./Scripts/fetch-encoder-corpus.sh
 swift run -c release --package-path Tools webp-tools encoder-compare .corpus/encoder .corpus/encoder-results.tsv
 swift run -c release --package-path Tools webp-tools animation-compare .corpus/encoder
+swift run -c release --package-path Tools webp-tools lossy-compare .corpus/encoder
 ```
 
 Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8`, `animation`, `encoder`, `animation-encoder` and `lossy-encoder`:
