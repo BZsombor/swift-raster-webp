@@ -27,7 +27,9 @@ struct LossyEncoderTests {
                     let distance = (x - disc.x) * (x - disc.x) + (y - disc.y) * (y - disc.y)
                     if distance < disc.radius * disc.radius {
                         let texture = (x / 3 + y / 2) % 2 * disc.texture
-                        color = disc.color.map { $0 + texture + distance * 30 / (disc.radius * disc.radius) }
+                        // The product does not fit in 32 bits for the widest images.
+                        let shade = Int(Int64(distance) * 30 / Int64(disc.radius * disc.radius))
+                        color = disc.color.map { $0 + texture + shade }
                     }
                 }
                 pixels += color.map { UInt8(min($0 + generator.next(below: 5), 255)) } + [255]
