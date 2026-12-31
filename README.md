@@ -147,7 +147,13 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 - [x] Animation decoding, and ICC, EXIF and XMP access
 - [x] Lossless encoding (VP8L) with metadata
 - [ ] The 1.0 release
-- [ ] Lossy and animation encoding
+
+Ideas for later versions, without a schedule or a promise:
+
+- [ ] Animation encoding
+- [ ] Lossy encoding (VP8) with alpha
+- [ ] Decoding a file while it arrives
+- [ ] Decoding row by row, for thumbnails of large images
 
 ## Implementation
 
