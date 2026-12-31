@@ -76,7 +76,7 @@ enum LossyEncoder {
         // The modes of a very large image may not fit in the first partition. Then its subblock
         // modes get more expensive until they do. Without them it always fits: 1024x1024
         // macroblocks with the DC mode take about 450,000 bytes.
-        for modePrice in [1, 4, 16, nil] {
+        for modePrice in [1, 3, 9, nil] {
             let isSimple = modePrice == nil
             let segments =
                 isSimple

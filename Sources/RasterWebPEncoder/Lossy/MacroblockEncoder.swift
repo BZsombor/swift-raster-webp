@@ -37,6 +37,10 @@ struct MacroblockEncoder {
     /// The bits are assigned as in ``MacroblockReader``.
     private var nonzeroAbove: [UInt16]
     private var nonzeroLeft: UInt16 = 0
+    /// The errors of the average colors in the blocks above and to the left, two for U and two for
+    /// V, see ``encodeChroma(_:column:row:quantizer:costs:scratch:)``.
+    private var chromaErrorsAbove: [SIMD4<Int16>]
+    private var chromaErrorsLeft = SIMD4<Int16>(repeating: 0)
 
     /// The values that stand for the pixels outside of the frame, section 12.2.
     private static var aboveBorder: PixelEdge { PixelEdge(repeating: 127) }
@@ -49,6 +53,7 @@ struct MacroblockEncoder {
         chromaAbove = [PixelEdge](repeating: Self.aboveBorder, count: 4 * columnCount)
         modesAbove = [SIMD4<UInt8>](repeating: SIMD4(repeating: 0), count: columnCount)
         nonzeroAbove = [UInt16](repeating: 0, count: columnCount)
+        chromaErrorsAbove = [SIMD4<Int16>](repeating: SIMD4(repeating: 0), count: columnCount)
     }
 
     /// Prepares for the first macroblock of a row.
@@ -59,6 +64,7 @@ struct MacroblockEncoder {
         }
         modesLeft = SIMD4(repeating: 0)
         nonzeroLeft = 0
+        chromaErrorsLeft = SIMD4(repeating: 0)
         for plane in 0..<3 {
             corners[plane] = row == 0 ? 127 : 129
         }
@@ -496,7 +502,11 @@ struct MacroblockEncoder {
     // MARK: - Chroma
 
     /// Encodes the chroma with its best mode into `scratch.chroma`.
-    private func encodeChroma(
+    ///
+    /// In a smooth area, the errors of neighboring blocks often have the same sign, and whole
+    /// areas get a wrong tint. Every block therefore passes a quarter of the error of its average
+    /// color on to the block on its right, and a quarter to the one below.
+    private mutating func encodeChroma(
         _ source: Span<PixelBlock>,
         column: Int,
         row: Int,
@@ -504,6 +514,7 @@ struct MacroblockEncoder {
         costs: Span<UInt16>,
         scratch: inout Scratch
     ) -> MacroblockMode {
+        let (chromaAbove, chromaLeft, corners) = (chromaAbove, chromaLeft, corners)
         let base = 4 * column
         func average(_ plane: Int) -> UInt8 {
             IntraPrediction.average(
@@ -542,15 +553,19 @@ struct MacroblockEncoder {
 
         var above = nonzeroAbove[column]
         var left = nonzeroLeft
+        var errorsAbove = chromaErrorsAbove[column]
         for block in 0..<8 {
             // The bits of U start at 4, and those of V at 6.
             let first = 4 &+ block &>> 2 &* 2
-            let aboveBit = first &+ block & 1
-            let leftBit = first &+ block &>> 1 & 1
+            let (x, y) = (block & 1, block &>> 1 & 1)
+            let aboveBit = first &+ x
+            let leftBit = first &+ y
             let prediction = tile(best.mode, block)
+            var coefficients = BlockTransforms.forwardDCT(source[16 &+ block].residual(from: prediction)).inCodingOrder
+            coefficients[0] &+= (errorsAbove[first &- 4 &+ x] &+ chromaErrorsLeft[first &- 4 &+ y]) / 4
             // A chroma pixel covers four pixels of the image, so its errors count twice as much.
             let levels = levels(
-                BlockTransforms.forwardDCT(source[16 &+ block].residual(from: prediction)).inCodingOrder,
+                coefficients,
                 quantizer: quantizer.chroma,
                 type: 2,
                 first: 0,
@@ -567,12 +582,13 @@ struct MacroblockEncoder {
                 aboveBit: aboveBit,
                 leftBit: leftBit
             )
+            let decoded = quantizer.chroma.dequantize(levels)
+            errorsAbove[first &- 4 &+ x] = coefficients[0] &- decoded[0]
+            chromaErrorsLeft[first &- 4 &+ y] = coefficients[0] &- decoded[0]
             scratch.chroma.levels[block] = levels
-            scratch.chroma.pixels[block] = BlockTransforms.reconstruct(
-                quantizer.chroma.dequantize(levels).inRasterOrder,
-                over: prediction
-            )
+            scratch.chroma.pixels[block] = BlockTransforms.reconstruct(decoded.inRasterOrder, over: prediction)
         }
+        chromaErrorsAbove[column] = errorsAbove
         scratch.chroma.nonzeroAbove = above & 0xF0
         scratch.chroma.nonzeroLeft = left & 0xF0
         return best.mode

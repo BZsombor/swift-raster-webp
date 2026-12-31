@@ -60,6 +60,41 @@ struct LossyEncoderTests {
         }
     }
 
+    /// Rounding errors of the same sign in neighboring blocks must not tint a smooth area.
+    @Test(arguments: efforts)
+    func smoothAreasKeepTheirColor(effort: WebPEncodingEffort) throws {
+        let (width, height, area) = (384, 256, 64)
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                pixels += [UInt8(60 + (x + y) / 8), UInt8(100 + (x + 2 * y) / 10), UInt8(160 + y / 8), 255]
+            }
+        }
+        let options = WebPLossyEncodingOptions(quality: 40, effort: effort)
+        let file = try WebPEncoder.encodeLossy(pixels, width: width, height: height, options: options)
+        let decoded = try WebPDecoder.decode(file).pixels
+
+        var squares = 0.0
+        for top in stride(from: 0, to: height, by: area) {
+            for left in stride(from: 0, to: width, by: area) {
+                for channel in 0..<3 {
+                    var sum = 0
+                    for y in top..<(top + area) {
+                        for x in left..<(left + area) {
+                            let index = (y * width + x) * 4 + channel
+                            sum += Int(decoded[index]) - Int(pixels[index])
+                        }
+                    }
+                    let mean = Double(sum) / Double(area * area)
+                    squares += mean * mean
+                }
+            }
+        }
+        let areaCount = (width / area) * (height / area)
+        let error = (squares / Double(3 * areaCount)).squareRoot()
+        #expect(error < 1.2)
+    }
+
     static func checkReconstruction(
         _ pixels: [UInt8],
         width: Int,
@@ -239,7 +274,7 @@ struct LossyEncoderTests {
         let (width, height) = (200, 150)
         let pixels = Self.scene(width: width, height: height, seed: 3)
         var sizes: Set<Int> = []
-        for limit in [1 << 19 - 1, 240, 210, 160] {
+        for limit in [1 << 19 - 1, 232, 213, 170] {
             let file = try pixels.withElementSpan { (span) throws(WebPError) in
                 try LossyEncoder.encode(
                     span,

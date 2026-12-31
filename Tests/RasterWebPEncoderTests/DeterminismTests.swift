@@ -124,18 +124,18 @@ struct DeterminismTests {
         }
 
     static let lossyHashes: [String: UInt64] = [
-        "alpha, 75, balanced": 0xBD806F06C57183EC,
-        "alpha, 75, best": 0xC30FDDA4EC202304,
-        "alpha, 75, fast": 0x76856A85CD44E7C,
-        "opaque, 0, balanced": 0x6743C9587EBB3B9C,
-        "opaque, 0, best": 0xD70371FFF548BD3F,
-        "opaque, 0, fast": 0xD4A7F6B36FC920C4,
-        "opaque, 100, balanced": 0xD8A3826D6F8AE2E6,
-        "opaque, 100, best": 0x1DA3F602F07D5A1B,
-        "opaque, 100, fast": 0xC1C0B9BD801A7985,
-        "opaque, 75, balanced": 0x678CAF4A99890531,
-        "opaque, 75, best": 0x5591E9A344CBCB2F,
-        "opaque, 75, fast": 0xA3540DE2218AB453,
+        "alpha, 75, balanced": 0x6AAFF73734451F37,
+        "alpha, 75, best": 0x849EDE29A0BE7F99,
+        "alpha, 75, fast": 0x976C9AE86F2A7485,
+        "opaque, 0, balanced": 0x1CB6A0D0A98A9DCD,
+        "opaque, 0, best": 0xDB9F9613F911E99A,
+        "opaque, 0, fast": 0x8A778D094EA54C9C,
+        "opaque, 100, balanced": 0x517D2E2EFB905D8F,
+        "opaque, 100, best": 0xDC7A88E4618D6BFF,
+        "opaque, 100, fast": 0x259B2DFE232B9F58,
+        "opaque, 75, balanced": 0x7721EEBAD63E15AA,
+        "opaque, 75, best": 0x9993D6B5ECD083BE,
+        "opaque, 75, fast": 0x588C9BE3255A795A,
     ]
 
     @Test("Every lossy file has its recorded hash", arguments: lossyCases.indices)
