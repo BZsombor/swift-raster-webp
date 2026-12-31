@@ -81,6 +81,48 @@ func runEncoderDifferentialTest(iterations: Int, seed: UInt64, keep: URL?) throw
     }
 }
 
+/// Encodes random images with loss and compares what `dwebp` decodes with this package's decoder,
+/// whose alpha channel must be the original one.
+func runLossyEncoderDifferentialTest(iterations: Int, seed: UInt64) throws {
+    var generator = SplitMix64(state: seed)
+    var failures = 0
+    try withTemporaryDirectory { work in
+        let file = work.appendingPathComponent("lossy.webp")
+        for iteration in 0..<iterations {
+            let image = randomImage(&generator)
+            let (effort, level) = efforts[generator.next(upTo: efforts.count)]
+            let quality = generator.next(upTo: 101)
+            let format = [WebPPixelFormat.rgba8, .bgra8, .rgb8, .bgr8][generator.next(upTo: 4)]
+            let (pixels, original) = layout(image, format: format, preservesTransparentColor: true)
+            let bytes = try WebPEncoder.encodeLossy(
+                pixels,
+                width: image.width,
+                height: image.height,
+                pixelFormat: format,
+                options: WebPLossyEncodingOptions(quality: quality, effort: level)
+            )
+            try Data(bytes).write(to: file)
+
+            let decoded = try WebPDecoder.decode(bytes).pixels
+            var problems = try check(file, expected: decoded, metadata: WebPMetadata(), in: work, usesImageIO: false)
+            if !stride(from: 3, to: original.count, by: 4).allSatisfy({ decoded[$0] == original[$0] }) {
+                problems.append("the alpha channel changed")
+            }
+            if !problems.isEmpty {
+                failures += 1
+                print(
+                    "mismatch at iteration \(iteration): \(image.width)×\(image.height), \(effort), quality \(quality), "
+                        + "\(format.bytesPerPixel) bytes per pixel: \(problems.joined(separator: ", "))"
+                )
+            }
+        }
+    }
+    print("Checked \(iterations) lossy images with dwebp and webpmux, found \(failures) mismatches")
+    if failures > 0 {
+        throw ToolFailure(description: "A decoder disagrees with the lossy encoder")
+    }
+}
+
 /// Returns the pixels of `image` in `format`, and the RGBA pixels that the file must decode to.
 private func layout(
     _ image: TestImage,
@@ -105,7 +147,13 @@ private func layout(
 }
 
 /// Returns what each decoder gets wrong about a file.
-private func check(_ file: URL, expected: [UInt8], metadata: WebPMetadata, in work: URL) throws -> [String] {
+private func check(
+    _ file: URL,
+    expected: [UInt8],
+    metadata: WebPMetadata,
+    in work: URL,
+    usesImageIO: Bool = true
+) throws -> [String] {
     var problems: [String] = []
 
     let decoded = work.appendingPathComponent("decoded.pam")
@@ -143,7 +191,7 @@ private func check(_ file: URL, expected: [UInt8], metadata: WebPMetadata, in wo
     }
 
     #if canImport(ImageIO)
-        if let problem = checkImageIO(file, expected: expected) {
+        if usesImageIO, let problem = checkImageIO(file, expected: expected) {
             problems.append(problem)
         }
     #endif

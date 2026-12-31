@@ -20,6 +20,7 @@ let usage = """
            webp-tools lossy-compare <corpus-directory> [category]...
            webp-tools metadata-check
            webp-tools encoder-differential <iterations> [seed] [keep-directory]
+           webp-tools lossy-encoder-differential <iterations> [seed]
            webp-tools animation-encoder-differential <iterations> [seed]
     """
 
@@ -113,6 +114,12 @@ do {
             seed: seed ?? 1,
             keep: arguments.count == 4 ? URL(fileURLWithPath: arguments[3]) : nil
         )
+    case ("lossy-encoder-differential", 2...3):
+        guard let iterations = Int(arguments[1]) else {
+            throw ToolFailure(description: usage)
+        }
+        let seed = arguments.count == 3 ? UInt64(arguments[2]) : nil
+        try runLossyEncoderDifferentialTest(iterations: iterations, seed: seed ?? 1)
     case ("metadata-check", 1):
         try checkMetadata()
     case ("encoder-compare", 3):

@@ -2,7 +2,7 @@
 #
 # Builds and runs a fuzzer with libFuzzer and AddressSanitizer on Linux.
 #
-#   Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder|animation-encoder> [seconds]
+#   Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder|animation-encoder|lossy-encoder> [seconds]
 #
 # On macOS, run it in a container:
 #
@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-readonly target="${1:?usage: Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder|animation-encoder> [seconds]}"
+readonly target="${1:?usage: Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder|animation-encoder|lossy-encoder> [seconds]}"
 readonly seconds="${2:-60}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,6 +24,7 @@ case "${target}" in
     animation) harness="FuzzAnimation" ;;
     encoder) harness="FuzzEncoder" ;;
     animation-encoder) harness="FuzzAnimationEncoder" ;;
+    lossy-encoder) harness="FuzzLossyEncoder" ;;
     *) echo "Unknown fuzz target: ${target}" >&2; exit 2 ;;
 esac
 

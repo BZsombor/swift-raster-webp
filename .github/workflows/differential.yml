@@ -23,5 +23,7 @@ jobs:
         run: swift run -c release --package-path Tools webp-tools animation-differential 200 "${GITHUB_RUN_ID}"
       - name: Decode random encoded images
         run: swift run -c release --package-path Tools webp-tools encoder-differential 500 "${GITHUB_RUN_ID}"
+      - name: Decode random lossy images
+        run: swift run -c release --package-path Tools webp-tools lossy-encoder-differential 500 "${GITHUB_RUN_ID}"
       - name: Compare random encoded animations with WebPAnimDecoder
         run: swift run -c release --package-path Tools webp-tools animation-encoder-differential 200 "${GITHUB_RUN_ID}"

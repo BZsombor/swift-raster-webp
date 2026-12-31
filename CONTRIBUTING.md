@@ -71,6 +71,7 @@ Check the encoder's files with libwebp's `dwebp` and `webpmux`, and on macOS wit
 
 ```bash
 swift run -c release --package-path Tools webp-tools encoder-differential 500
+swift run -c release --package-path Tools webp-tools lossy-encoder-differential 500
 swift run -c release --package-path Tools webp-tools animation-encoder-differential 200
 swift run -c release --package-path Tools webp-tools metadata-check
 ```
@@ -92,7 +93,7 @@ swift run -c release --package-path Tools webp-tools encoder-compare .corpus/enc
 swift run -c release --package-path Tools webp-tools animation-compare .corpus/encoder
 ```
 
-Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8`, `animation`, `encoder` and `animation-encoder`:
+Fuzz for one minute. The targets are `container`, `decoder`, `vp8l`, `vp8`, `animation`, `encoder`, `animation-encoder` and `lossy-encoder`:
 
 ```bash
 docker run --rm -v "$PWD:/work:ro" -w /work swift:6.3-noble Fuzz/run.sh decoder 60
