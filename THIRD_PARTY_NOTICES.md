@@ -4,7 +4,7 @@ swift-raster-webp is licensed under the [Apache License 2.0](LICENSE). Some of i
 
 ## RFC 6386: VP8 Data Format and Decoding Guide
 
-Used in `Sources/RasterWebPDecoder/Lossy/VP8Tables.swift` and `Sources/RasterWebPDecoder/Lossy/VP8Constants.swift`. The license is in section 20.26 of [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386.html).
+Used in `Sources/RasterWebPCore/Lossy/VP8Tables.swift` and `Sources/RasterWebPDecoder/Lossy/VP8Constants.swift`. The license is in section 20.26 of [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386.html).
 
 ```text
 Copyright (c) 2010, 2011, Google Inc.  All rights reserved.

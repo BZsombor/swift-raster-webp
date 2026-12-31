@@ -3,11 +3,11 @@
 // The tables are Copyright (c) 2010, 2011, Google Inc. All rights reserved. Their BSD license is in
 // THIRD_PARTY_NOTICES.md.
 
-enum VP8Tables {
+package enum VP8Tables {
     /// The default token probabilities, indexed by block type, band, context and tree node.
     ///
     /// RFC 6386, section 13.5.
-    static let defaultCoefficientProbabilities: [UInt8] = [
+    package static let defaultCoefficientProbabilities: [UInt8] = [
         128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
         128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
         128, 253, 136, 254, 255, 228, 219, 128, 128, 128, 128, 128, 189, 129, 242, 255,
@@ -79,7 +79,7 @@ enum VP8Tables {
     /// The probabilities that each token probability is updated in the frame header.
     ///
     /// RFC 6386, section 13.4.
-    static let coefficientUpdateProbabilities: [UInt8] = [
+    package static let coefficientUpdateProbabilities: [UInt8] = [
         255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
         255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
         255, 176, 246, 255, 255, 255, 255, 255, 255, 255, 255, 255, 223, 241, 252, 255,
@@ -151,7 +151,7 @@ enum VP8Tables {
     /// The subblock mode probabilities of key frames, indexed by the modes above and to the left.
     ///
     /// RFC 6386, section 11.5.
-    static let keyFrameSubblockModeProbabilities: [UInt8] = [
+    package static let keyFrameSubblockModeProbabilities: [UInt8] = [
         231, 120, 48, 89, 115, 113, 120, 152, 112, 152, 179, 64, 126, 170, 118, 46,
         70, 95, 175, 69, 143, 80, 85, 82, 72, 155, 103, 56, 58, 10, 171, 218,
         189, 17, 13, 152, 144, 71, 10, 38, 171, 213, 144, 34, 26, 114, 26, 17,
@@ -214,7 +214,7 @@ enum VP8Tables {
     /// The DC dequantization factors for each quantizer index.
     ///
     /// RFC 6386, section 14.1.
-    static let dcQuantizers: [UInt16] = [
+    package static let dcQuantizers: [UInt16] = [
         4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 17,
         18, 19, 20, 20, 21, 21, 22, 22, 23, 23, 24, 25, 25, 26, 27, 28,
         29, 30, 31, 32, 33, 34, 35, 36, 37, 37, 38, 39, 40, 41, 42, 43,
@@ -228,7 +228,7 @@ enum VP8Tables {
     /// The AC dequantization factors for each quantizer index.
     ///
     /// RFC 6386, section 14.1.
-    static let acQuantizers: [UInt16] = [
+    package static let acQuantizers: [UInt16] = [
         4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
         20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
         36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
