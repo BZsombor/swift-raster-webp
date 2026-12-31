@@ -9,7 +9,7 @@ enum TransformChoice {
 
 /// Chooses the transforms for an image by estimating the size of its pixels after each choice.
 enum Analysis {
-    /// Estimates the size of the image after each candidate and returns the cheapest.
+    /// Estimates the size of the image after each candidate and returns the cheapest with its cost.
     ///
     /// The predictor is estimated with one gradient predictor for the whole image, a stand-in
     /// for the modes that the predictor transform chooses block by block. Only every
@@ -19,7 +19,7 @@ enum Analysis {
         width: Int,
         height: Int,
         rowStep: Int = 1
-    ) -> TransformChoice {
+    ) -> (choice: TransformChoice, cost: UInt64) {
         let palette = Palette(pixels)
         // Histograms of the four channels for the pixels as they are, with green subtracted,
         // as gradient residuals, and as residuals with green subtracted. Alpha and green are the
@@ -83,10 +83,11 @@ enum Analysis {
                     // The table costs about 16 bits per color, once its deltas are coded.
                     let paletteCost = indexCost &+ UInt64(palette.colors.count) &* 16 &<< 16
                     if paletteCost <= bestCost {
+                        bestCost = paletteCost
                         best = .palette(palette)
                     }
                 }
-                return best
+                return (best, bestCost)
             }
         }
     }

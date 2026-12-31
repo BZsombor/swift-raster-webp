@@ -111,7 +111,7 @@ extension WebPError {
         case pixelBufferTooSmall
         case invalidInputBytesPerRow
         case premultipliedImage
-        case metadataTooLarge
+        case fileTooLarge
         case imageConversionFailed
 
         var kind: Kind {
@@ -138,7 +138,7 @@ extension WebPError {
             case .outputBufferTooSmall, .invalidBytesPerRow:
                 .invalidOutputBuffer
             case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow, .premultipliedImage,
-                .metadataTooLarge, .imageConversionFailed:
+                .fileTooLarge, .imageConversionFailed:
                 .invalidImage
             }
         }
@@ -193,7 +193,7 @@ extension WebPError {
             case .pixelBufferTooSmall: "The pixel buffer is too small for the image size."
             case .invalidInputBytesPerRow: "The input row size is too small for the image width."
             case .premultipliedImage: "The image has premultiplied alpha, which cannot be encoded losslessly."
-            case .metadataTooLarge: "The metadata makes the file larger than a WebP file can be."
+            case .fileTooLarge: "The file would be larger than a WebP file can be."
             case .imageConversionFailed: "CoreGraphics cannot convert the image."
             }
         }

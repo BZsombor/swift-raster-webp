@@ -202,14 +202,14 @@ struct TransformTests {
     @Test("The analysis picks a palette for few colors and prediction for smooth images")
     func analysis() {
         let twoColors = (0..<400).map { $0 % 3 == 0 ? UInt32(0xFF00_0000) : 0xFFFF_FFFF }
-        let paletteChoice = twoColors.withElementSpan { Analysis.chooseTransforms($0, width: 20, height: 20) }
+        let paletteChoice = twoColors.withElementSpan { Analysis.chooseTransforms($0, width: 20, height: 20).choice }
         guard case .palette = paletteChoice else {
             Issue.record("Expected a palette, got \(paletteChoice)")
             return
         }
 
         let smooth = Self.smoothPixels(width: 64, height: 64, seed: 9)
-        let smoothChoice = smooth.withElementSpan { Analysis.chooseTransforms($0, width: 64, height: 64) }
+        let smoothChoice = smooth.withElementSpan { Analysis.chooseTransforms($0, width: 64, height: 64).choice }
         guard case .spatial(_, true) = smoothChoice else {
             Issue.record("Expected prediction, got \(smoothChoice)")
             return
