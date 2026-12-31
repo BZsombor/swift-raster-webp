@@ -16,6 +16,8 @@ let usage = """
            webp-tools encode-one <fast|balanced|best> <runs> <source.pam> <output.webp> [--inexact]
            webp-tools encode-animation <fast|balanced|best> <runs> <output.webp> <frame.pam>...
            webp-tools animation-compare <corpus-directory>
+           webp-tools encode-lossy <fast|balanced|best> <quality> <runs> <source.pam> <output.webp>
+           webp-tools lossy-compare <corpus-directory> [category]...
            webp-tools metadata-check
            webp-tools encoder-differential <iterations> [seed] [keep-directory]
            webp-tools animation-encoder-differential <iterations> [seed]
@@ -86,6 +88,21 @@ do {
             output: URL(fileURLWithPath: arguments[4]),
             preservesTransparentColor: arguments.count == 5
         )
+    case ("encode-lossy", 6):
+        guard let quality = Int(arguments[2]), let runs = Int(arguments[3]) else {
+            throw ToolFailure(description: usage)
+        }
+        try encodeLossy(
+            effort: arguments[1],
+            quality: quality,
+            runs: runs,
+            source: URL(fileURLWithPath: arguments[4]),
+            output: URL(fileURLWithPath: arguments[5])
+        )
+    case ("lossy-compare", 2...):
+        let categories =
+            arguments.count > 2 ? Array(arguments[2...]) : ["photo_kodak", "photo_wikipedia", "screenshot_web"]
+        try compareLossyEncoders(corpus: URL(fileURLWithPath: arguments[1]), categories: categories)
     case ("encoder-differential", 2...4):
         guard let iterations = Int(arguments[1]) else {
             throw ToolFailure(description: usage)

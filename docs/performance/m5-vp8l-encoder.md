@@ -1,6 +1,6 @@
 # M5: lossless encoder performance
 
-Measured on an Apple M5 with Swift 6.4.2, on one thread, in a release build. The reference is libwebp 1.6.0's lossless encoder at the `cwebp -z` presets 0, 1, 3, 6 and 9, with `exact`, through `Tools/Oracle/lossless-oracle.c`. `-z 6` is the default of `cwebp -lossless`.
+Measured on an Apple M5 with Swift 6.4.2, on one thread, in a release build. The reference is libwebp 1.6.0's lossless encoder at the `cwebp -z` presets 0, 1, 3, 6 and 9, with `exact`, through `Tools/Oracle/encoder-oracle.c`. `-z 6` is the default of `cwebp -lossless`.
 
 ## Method
 

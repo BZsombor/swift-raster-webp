@@ -31,7 +31,7 @@ private let columns =
     + efforts.map { Column(title: "`\($0.name)`", key: "swift-\($0.name)") }
 
 /// One image of the encoder corpus: a lossless WebP file in a directory named after its category.
-private struct CorpusImage {
+struct CorpusImage {
     let category: String
     let file: URL
     let width: Int
@@ -61,7 +61,7 @@ func compareEncoders(corpus: URL, cache: URL) throws {
     }
 
     try withTemporaryDirectory { work in
-        let oracle = try buildLosslessOracle(in: work)
+        let oracle = try buildEncoderOracle(in: work)
         let version = try runTool(oracle.path, ["-version"]).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
         var results = loadCache(cache, version: version)
@@ -142,7 +142,7 @@ func encodeAnimation(effort name: String, runs: Int, sources: [URL], output: URL
 
 /// Encodes several times and prints the size, the shortest time and the peak growth of the heap
 /// during the first run. Returns the file.
-private func measureEncoding(runs: Int, _ encode: () throws -> [UInt8]) throws -> [UInt8] {
+func measureEncoding(runs: Int, _ encode: () throws -> [UInt8]) throws -> [UInt8] {
     let clock = ContinuousClock()
     var best = Double.infinity
     var file: [UInt8] = []
@@ -176,12 +176,12 @@ private func key(_ image: CorpusImage, _ column: String) -> String {
     "\(image.key)\t\(column)"
 }
 
-private func writePAM(_ image: WebPImage, to url: URL) throws {
+func writePAM(_ image: WebPImage, to url: URL) throws {
     let header = "P7\nWIDTH \(image.width)\nHEIGHT \(image.height)\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"
     try (Data(header.utf8) + Data(image.pixels)).write(to: url)
 }
 
-private func readPAM(_ url: URL) throws -> (width: Int, height: Int, pixels: [UInt8]) {
+func readPAM(_ url: URL) throws -> (width: Int, height: Int, pixels: [UInt8]) {
     let data = try Data(contentsOf: url)
     guard let end = data.range(of: Data("ENDHDR\n".utf8)) else {
         throw ToolFailure(description: "\(url.lastPathComponent) has no PAM header")
@@ -198,7 +198,7 @@ private func readPAM(_ url: URL) throws -> (width: Int, height: Int, pixels: [UI
     return (width, height, [UInt8](data[end.upperBound...]))
 }
 
-private func loadCorpus(_ corpus: URL) throws -> [CorpusImage] {
+func loadCorpus(_ corpus: URL) throws -> [CorpusImage] {
     let manager = FileManager.default
     let categories = try manager.contentsOfDirectory(at: corpus, includingPropertiesForKeys: [.isDirectoryKey])
         .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
@@ -253,7 +253,7 @@ private func saveCache(_ results: [String: EncodingResult], version: String, to 
     try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: cache)
 }
 
-private func megapixels(_ images: [CorpusImage]) -> String {
+func megapixels(_ images: [CorpusImage]) -> String {
     String(format: "%.1f", Double(images.reduce(0) { $0 + $1.pixelCount }) / 1e6)
 }
 

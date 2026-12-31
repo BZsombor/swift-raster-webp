@@ -5,9 +5,9 @@ func buildAnimationOracle(in work: URL) throws -> URL {
     try buildOracle("anim-oracle", libraries: ["libwebpdemux"], in: work)
 }
 
-/// Compiles `Tools/Oracle/lossless-oracle.c` against the installed libwebp and returns the program.
-func buildLosslessOracle(in work: URL) throws -> URL {
-    try buildOracle("lossless-oracle", libraries: ["libwebpmux", "libwebp"], in: work)
+/// Compiles `Tools/Oracle/encoder-oracle.c` against the installed libwebp and returns the program.
+func buildEncoderOracle(in work: URL) throws -> URL {
+    try buildOracle("encoder-oracle", libraries: ["libwebpmux", "libwebp"], in: work)
 }
 
 /// Compiles one of the C programs in `Tools/Oracle` with the flags that `pkg-config` gives for
@@ -25,6 +25,6 @@ private func buildOracle(_ name: String, libraries: [String], in work: URL) thro
         .appendingPathComponent("Oracle/\(name).c")
     let program = work.appendingPathComponent(name)
     let arguments = flags.output.split(whereSeparator: \.isWhitespace).map(String.init)
-    try requireTool("clang", ["-O2", "-o", program.path, source.path] + arguments)
+    try requireTool("clang", ["-O2", "-o", program.path, source.path] + arguments + ["-lm"])
     return program
 }

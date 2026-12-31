@@ -1,10 +1,12 @@
-// Measures libwebp's lossless encoder and checks lossless files with libwebp's decoder, as the
-// reference for the encoder. It is a test oracle and is never part of the package.
+// Measures libwebp's encoders and checks files with libwebp's decoder, as the reference for the
+// encoder. It is a test oracle and is never part of the package.
 //
-// usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]
-//        lossless-oracle -animate <default|smallest> <runs> <frame.pam>...
-//        lossless-oracle -verify <source.webp> <candidate.webp>
-//        lossless-oracle -version
+// usage: encoder-oracle -encode <level> <runs> <source.pam> [<output.webp>]
+//        encoder-oracle -animate <default|smallest> <runs> <frame.pam>...
+//        encoder-oracle -encode-lossy <method> <quality> <runs> <source.pam> [<output.webp>]
+//        encoder-oracle -quality <source.pam> <candidate.webp>
+//        encoder-oracle -verify <source.webp> <candidate.webp>
+//        encoder-oracle -version
 //
 // The source of the encode mode is a PAM file with four channels. Reading it needs no decoder,
 // so a decoder's memory cannot hide the encoder's. The other sources are lossless WebP files.
@@ -18,8 +20,17 @@
 // The animate mode does the same for an animation whose frames last 40 milliseconds each, with
 // `WebPAnimEncoder` and the settings of `img2webp -lossless -exact`, or `-min_size` with them.
 //
+// The encode-lossy mode does the same for a lossy file with the default settings at a method and
+// a quality.
+//
+// The quality mode decodes a file with libwebp and prints how close it is to the source: the
+// PSNR of the RGB channels, the PSNR of the luma, and the structural similarity of the luma
+// (SSIM) as `-10 log10(1 - SSIM)`, all in decibels. The SSIM is the average over 8x8 windows,
+// which start every 4 pixels. The alpha channel must be identical, or the mode fails.
+//
 // The verify mode decodes both files with libwebp and exits with 0 when their RGBA pixels are
 // identical, including the color of transparent pixels.
+#include <math.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -132,7 +143,8 @@ static long long stop_sampling(pthread_t sampler, long long before) {
     return (heap_peak > after ? heap_peak : after) - before;
 }
 
-static int encode(int level, int runs, const char *source, const char *output) {
+// Encodes without loss at `level`, or with loss at `method` and `quality` if `level` is negative.
+static int encode(int level, int method, float quality, int runs, const char *source, const char *output) {
     int width, height;
     uint8_t *pixels = read_pam(source, &width, &height);
     if (!pixels) return 1;
@@ -142,8 +154,14 @@ static int encode(int level, int runs, const char *source, const char *output) {
     long long growth = 0;
     for (int run = 0; run < runs; run++) {
         WebPConfig config;
-        if (!WebPConfigInit(&config) || !WebPConfigLosslessPreset(&config, level)) return 1;
-        config.exact = 1;
+        if (!WebPConfigInit(&config)) return 1;
+        if (level >= 0) {
+            if (!WebPConfigLosslessPreset(&config, level)) return 1;
+            config.exact = 1;
+        } else {
+            config.method = method;
+            config.quality = quality;
+        }
         config.thread_level = 0;
 
         WebPMemoryWriter writer;
@@ -155,7 +173,7 @@ static int encode(int level, int runs, const char *source, const char *output) {
         double start = now_ms();
         WebPPicture picture;
         if (!WebPPictureInit(&picture)) return 1;
-        picture.use_argb = 1;
+        picture.use_argb = level >= 0;
         picture.width = width;
         picture.height = height;
         if (!WebPPictureImportRGBA(&picture, pixels, width * 4)) return 1;
@@ -260,6 +278,82 @@ static int verify(const char *source, const char *candidate) {
     return 0;
 }
 
+static double *luma(const uint8_t *pixels, size_t count) {
+    double *result = malloc(count * sizeof *result);
+    for (size_t index = 0; index < count; index++) {
+        const uint8_t *pixel = pixels + 4 * index;
+        result[index] = 0.299 * pixel[0] + 0.587 * pixel[1] + 0.114 * pixel[2];
+    }
+    return result;
+}
+
+static double decibels(double error) {
+    return error > 1e-10 ? -10 * log10(error) : 100;
+}
+
+// The structural similarity of two 8x8 windows.
+static double similarity(const double *a, const double *b, size_t stride) {
+    double sum_a = 0, sum_b = 0, sum_aa = 0, sum_bb = 0, sum_ab = 0;
+    for (int row = 0; row < 8; row++) {
+        for (int column = 0; column < 8; column++) {
+            double x = a[row * stride + column], y = b[row * stride + column];
+            sum_a += x;
+            sum_b += y;
+            sum_aa += x * x;
+            sum_bb += y * y;
+            sum_ab += x * y;
+        }
+    }
+    double mean_a = sum_a / 64, mean_b = sum_b / 64;
+    double variance_a = sum_aa / 64 - mean_a * mean_a, variance_b = sum_bb / 64 - mean_b * mean_b;
+    double covariance = sum_ab / 64 - mean_a * mean_b;
+    double c1 = 0.01 * 255 * 0.01 * 255, c2 = 0.03 * 255 * 0.03 * 255;
+    return (2 * mean_a * mean_b + c1) * (2 * covariance + c2) /
+           ((mean_a * mean_a + mean_b * mean_b + c1) * (variance_a + variance_b + c2));
+}
+
+static int compare_quality(const char *source, const char *candidate) {
+    int width, height, candidate_width, candidate_height;
+    uint8_t *expected = read_pam(source, &width, &height);
+    uint8_t *actual = decode_rgba(candidate, &candidate_width, &candidate_height);
+    if (!expected || !actual || width != candidate_width || height != candidate_height) {
+        printf("libwebp cannot decode %s to the size of the source\n", candidate);
+        return 1;
+    }
+    size_t count = (size_t)width * height;
+    double rgb_error = 0;
+    for (size_t index = 0; index < 4 * count; index++) {
+        double difference = (double)expected[index] - actual[index];
+        if (index % 4 == 3) {
+            if (difference != 0) {
+                printf("the alpha of pixel %zu differs\n", index / 4);
+                return 1;
+            }
+        } else if (expected[index | 3] > 0) {
+            // Fully transparent pixels may have any color.
+            rgb_error += difference * difference;
+        } else {
+            expected[index] = actual[index];
+        }
+    }
+
+    double *a = luma(expected, count), *b = luma(actual, count);
+    double luma_error = 0;
+    for (size_t index = 0; index < count; index++) luma_error += (a[index] - b[index]) * (a[index] - b[index]);
+    double total = 0;
+    size_t windows = 0;
+    for (int y = 0; y + 8 <= height; y += 4) {
+        for (int x = 0; x + 8 <= width; x += 4) {
+            size_t start = (size_t)y * width + x;
+            total += similarity(a + start, b + start, (size_t)width);
+            windows++;
+        }
+    }
+    printf("%.4f\t%.4f\t%.4f\n", decibels(rgb_error / (3.0 * count) / 65025), decibels(luma_error / count / 65025),
+           decibels(1 - total / (windows ? windows : 1)));
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "-version") == 0) {
         int version = WebPGetEncoderVersion();
@@ -267,7 +361,14 @@ int main(int argc, char **argv) {
         return 0;
     }
     if ((argc == 5 || argc == 6) && strcmp(argv[1], "-encode") == 0) {
-        return encode(atoi(argv[2]), atoi(argv[3]), argv[4], argc == 6 ? argv[5] : NULL);
+        return encode(atoi(argv[2]), 0, 0, atoi(argv[3]), argv[4], argc == 6 ? argv[5] : NULL);
+    }
+    if ((argc == 6 || argc == 7) && strcmp(argv[1], "-encode-lossy") == 0) {
+        float quality = (float)atof(argv[3]);
+        return encode(-1, atoi(argv[2]), quality, atoi(argv[4]), argv[5], argc == 7 ? argv[6] : NULL);
+    }
+    if (argc == 4 && strcmp(argv[1], "-quality") == 0) {
+        return compare_quality(argv[2], argv[3]);
     }
     if (argc >= 5 && strcmp(argv[1], "-animate") == 0) {
         return animate(strcmp(argv[2], "smallest") == 0, atoi(argv[3]), argc - 4, argv + 4);
@@ -276,9 +377,11 @@ int main(int argc, char **argv) {
         return verify(argv[2], argv[3]);
     }
     fprintf(stderr,
-            "usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]\n"
-            "       lossless-oracle -animate <default|smallest> <runs> <frame.pam>...\n"
-            "       lossless-oracle -verify <source.webp> <candidate.webp>\n"
-            "       lossless-oracle -version\n");
+            "usage: encoder-oracle -encode <level> <runs> <source.pam> [<output.webp>]\n"
+            "       encoder-oracle -animate <default|smallest> <runs> <frame.pam>...\n"
+            "       encoder-oracle -encode-lossy <method> <quality> <runs> <source.pam> [<output.webp>]\n"
+            "       encoder-oracle -quality <source.pam> <candidate.webp>\n"
+            "       encoder-oracle -verify <source.webp> <candidate.webp>\n"
+            "       encoder-oracle -version\n");
     return 2;
 }
