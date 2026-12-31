@@ -1,60 +1,65 @@
 import Foundation
 import RasterWebP
 
-/// The `img2webp` options that each effort is compared with.
-private let references: [(title: String, arguments: [String])] = [
-    ("`img2webp`", []), ("`img2webp -min_size`", ["-min_size"]),
-]
-
-/// Compares the size of animations with `img2webp`'s and prints a table.
+/// Compares the size, speed and memory of encoding animations with libwebp's `WebPAnimEncoder`.
 ///
 /// The animations are put together from images of the encoder corpus: they are a repeatable
 /// measure of typical changes between frames, not recordings. `WebPAnimDecoder` must render every
 /// file that this package writes to the encoded frames.
 func compareAnimations(corpus: URL) throws {
     let animations = try makeAnimations(corpus: corpus)
-    let titles = efforts.map { "`\($0.name)`" } + references.map(\.title)
-    print("| Animation | " + titles.joined(separator: " | ") + " |")
-    print("|---|" + String(repeating: "---:|", count: titles.count))
+    let titles = efforts.map { "`\($0.name)`" } + ["`img2webp`", "`img2webp -min_size`"]
+    var results: [[EncodingResult]] = []
 
-    var logarithms = [Double](repeating: 0, count: titles.count)
     try withTemporaryDirectory { work in
-        let oracle = try buildAnimationOracle(in: work)
+        let decoder = try buildAnimationOracle(in: work)
+        let encoder = try buildLosslessOracle(in: work)
+        let file = work.appendingPathComponent("animation.webp")
         for (name, frames) in animations {
-            var sizes: [Int] = []
-            for (_, effort) in efforts {
-                let file = work.appendingPathComponent("animation.webp")
-                let options = WebPLosslessEncodingOptions(effort: effort)
-                sizes.append(try writeAnimation(frames.map { ($0, .milliseconds(40), options) }, to: file))
-                let expected = frames.enumerated().map { index, frame in
-                    OracleFrame(endTime: (index + 1) * 40, hash: frame.pixels.withUnsafeBytes(fnv1a))
-                }
-                guard try renderAnimation(file, oracle: oracle) == expected else {
+            let expected = frames.enumerated().map { index, frame in
+                OracleFrame(endTime: (index + 1) * 40, hash: frame.pixels.withUnsafeBytes(fnv1a))
+            }
+            let sources = try frames.enumerated().map { index, frame in
+                let source = work.appendingPathComponent("\(index).pam")
+                try frame.writePAM(to: source)
+                return source.path
+            }
+
+            var row: [EncodingResult] = []
+            for (effort, _) in efforts {
+                let arguments = ["encode-animation", effort, "3", file.path] + sources
+                row.append(try measure(CommandLine.arguments[0], arguments, name))
+                guard try renderAnimation(file, oracle: decoder) == expected else {
                     throw ToolFailure(description: "WebPAnimDecoder renders \(name) differently")
                 }
             }
-
-            var arguments = ["-d", "40", "-lossless", "-exact"]
-            for (index, frame) in frames.enumerated() {
-                let source = work.appendingPathComponent("\(index).pam")
-                try frame.writePAM(to: source)
-                arguments.append(source.path)
+            for setting in ["default", "smallest"] {
+                row.append(try measure(encoder.path, ["-animate", setting, "3"] + sources, name))
             }
-            for reference in references {
-                let file = work.appendingPathComponent("reference.webp")
-                try requireTool("img2webp", reference.arguments + arguments + ["-o", file.path])
-                sizes.append(try Data(contentsOf: file).count)
-            }
-            for (index, size) in sizes.enumerated() {
-                logarithms[index] += log(Double(size))
-            }
-            print("| \(name) | " + sizes.map(String.init).joined(separator: " | ") + " |")
+            results.append(row)
         }
     }
 
-    let means = logarithms.map { exp($0 / Double(animations.count)) }
-    let shares = means.map { String(format: "%.1f%%", $0 / means[efforts.count] * 100) }
-    print("| **Geometric mean** | " + shares.joined(separator: " | ") + " |")
+    func printTable(_ title: String, _ format: String, _ value: (EncodingResult, Double) -> Double) {
+        print("\(title)\n\n| Animation | " + titles.joined(separator: " | ") + " |")
+        print("|---|" + String(repeating: "---:|", count: titles.count))
+        var logarithms = [Double](repeating: 0, count: titles.count)
+        for ((name, frames), row) in zip(animations, results) {
+            let pixelCount = Double(frames[0].width * frames[0].height)
+            let values = row.map { value($0, pixelCount) }
+            for index in values.indices {
+                logarithms[index] += log(values[index]) / Double(animations.count)
+            }
+            print("| \(name) | " + values.map { String(format: format, $0) }.joined(separator: " | ") + " |")
+        }
+        let shares = logarithms.map { String(format: "%.1f%%", exp($0 - logarithms[efforts.count]) * 100) }
+        print("| **Geometric mean** | " + shares.joined(separator: " | ") + " |\n")
+    }
+    printTable("Size in bytes:", "%.0f") { result, _ in Double(result.bytes) }
+    printTable("Time in milliseconds:", "%.1f") { result, _ in result.milliseconds }
+    printTable("Peak heap growth, the file included, in bytes per pixel of the canvas:", "%.1f") {
+        Double($0.memoryGrowth) / $1
+    }
 }
 
 /// Encodes frames, each with its duration and options, and returns the size of the file.

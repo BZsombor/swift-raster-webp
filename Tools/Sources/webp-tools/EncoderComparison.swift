@@ -42,7 +42,7 @@ private struct CorpusImage {
 }
 
 /// What one encoding of one image produced.
-private struct EncodingResult {
+struct EncodingResult {
     let bytes: Int
     let milliseconds: Double
     let memoryGrowth: Int
@@ -78,7 +78,7 @@ func compareEncoders(corpus: URL, cache: URL) throws {
                 results[key(image, "libwebp-z\(level)")] = try measure(
                     oracle.path,
                     ["-encode", String(level), String(runs), pixels.path],
-                    image
+                    image.key
                 )
             }
             try saveCache(results, version: version, to: cache)
@@ -87,7 +87,7 @@ func compareEncoders(corpus: URL, cache: URL) throws {
                 results[key(image, "swift-\(name)")] = try measure(
                     CommandLine.arguments[0],
                     ["encode-one", name, "3", pixels.path, encoded.path],
-                    image
+                    image.key
                 )
                 let check = try runTool(oracle.path, ["-verify", image.file.path, encoded.path])
                 guard check.succeeded else {
@@ -116,34 +116,58 @@ func encodeOne(
     }
     let (width, height, pixels) = try readPAM(source)
     let options = WebPLosslessEncodingOptions(effort: effort, preservesTransparentColor: preservesTransparentColor)
-    let clock = ContinuousClock()
+    let file = try measureEncoding(runs: runs) {
+        try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
+    }
+    try Data(file).write(to: output)
+}
 
+/// Encodes the frames of an animation in a process of its own, like ``encodeOne``. Every frame
+/// lasts 40 milliseconds.
+func encodeAnimation(effort name: String, runs: Int, sources: [URL], output: URL) throws {
+    guard let effort = efforts.first(where: { $0.name == name })?.effort else {
+        throw ToolFailure(description: "Unknown effort \(name)")
+    }
+    let frames = try sources.map(readPAM)
+    let options = WebPLosslessEncodingOptions(effort: effort)
+    let file = try measureEncoding(runs: runs) {
+        var encoder = try WebPAnimationEncoder(width: frames[0].width, height: frames[0].height)
+        for frame in frames {
+            try encoder.appendLossless(frame.pixels, duration: .milliseconds(40), options: options)
+        }
+        return try encoder.finish()
+    }
+    try Data(file).write(to: output)
+}
+
+/// Encodes several times and prints the size, the shortest time and the peak growth of the heap
+/// during the first run. Returns the file.
+private func measureEncoding(runs: Int, _ encode: () throws -> [UInt8]) throws -> [UInt8] {
+    let clock = ContinuousClock()
     var best = Double.infinity
     var file: [UInt8] = []
     var growth = 0
     for run in 0..<runs {
         let start = clock.now
         if run == 0 {
-            (file, growth) = try HeapPeak.measure {
-                try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
-            }
+            (file, growth) = try HeapPeak.measure(encode)
         } else {
-            file = try WebPEncoder.encodeLossless(pixels, width: width, height: height, options: options)
+            file = try encode()
         }
-        let elapsed = start.duration(to: clock.now).components
-        best = min(best, Double(elapsed.seconds) * 1e3 + Double(elapsed.attoseconds) * 1e-15)
+        best = min(best, start.duration(to: clock.now) / .milliseconds(1))
     }
-    try Data(file).write(to: output)
     print("\(file.count)\t\(String(format: "%.3f", best))\t\(growth)")
+    return file
 }
 
-private func measure(_ program: String, _ arguments: [String], _ image: CorpusImage) throws -> EncodingResult {
+/// Runs a program that prints the size, time and peak growth of the heap of an encoding.
+func measure(_ program: String, _ arguments: [String], _ name: String) throws -> EncodingResult {
     let output = try runTool(program, arguments)
     let fields = output.output.split(whereSeparator: \.isWhitespace)
     guard output.succeeded, fields.count == 3,
         let bytes = Int(fields[0]), let milliseconds = Double(fields[1]), let growth = Int(fields[2])
     else {
-        throw ToolFailure(description: "\(program) \(arguments.first ?? "") failed on \(image.key): \(output.output)")
+        throw ToolFailure(description: "\(program) \(arguments.first ?? "") failed on \(name): \(output.output)")
     }
     return EncodingResult(bytes: bytes, milliseconds: milliseconds, memoryGrowth: growth)
 }

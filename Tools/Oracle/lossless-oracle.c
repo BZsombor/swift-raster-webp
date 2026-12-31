@@ -2,6 +2,7 @@
 // reference for the encoder. It is a test oracle and is never part of the package.
 //
 // usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]
+//        lossless-oracle -animate <default|smallest> <runs> <frame.pam>...
 //        lossless-oracle -verify <source.webp> <candidate.webp>
 //        lossless-oracle -version
 //
@@ -13,6 +14,9 @@
 // shortest encoding time in milliseconds, and the peak growth of the heap during the first
 // encoding in bytes. Both measurements start from the RGBA pixels, so they include libwebp's
 // copy of them, as they include the Swift encoder's.
+//
+// The animate mode does the same for an animation whose frames last 40 milliseconds each, with
+// `WebPAnimEncoder` and the settings of `img2webp -lossless -exact`, or `-min_size` with them.
 //
 // The verify mode decodes both files with libwebp and exits with 0 when their RGBA pixels are
 // identical, including the color of transparent pixels.
@@ -30,6 +34,7 @@
 #endif
 #include <webp/decode.h>
 #include <webp/encode.h>
+#include <webp/mux.h>
 
 static uint8_t *read_file(const char *path, size_t *size) {
     FILE *file = fopen(path, "rb");
@@ -111,6 +116,22 @@ static void *sample_heap(void *unused) {
     return NULL;
 }
 
+// Starts sampling and returns the bytes that the heap holds now, or -1 without a thread.
+static long long start_sampling(pthread_t *sampler) {
+    long long before = heap_in_use();
+    heap_peak = before;
+    sampling = 1;
+    return pthread_create(sampler, NULL, sample_heap, NULL) == 0 ? before : -1;
+}
+
+// Stops sampling and returns the peak growth of the heap.
+static long long stop_sampling(pthread_t sampler, long long before) {
+    sampling = 0;
+    pthread_join(sampler, NULL);
+    long long after = heap_in_use();
+    return (heap_peak > after ? heap_peak : after) - before;
+}
+
 static int encode(int level, int runs, const char *source, const char *output) {
     int width, height;
     uint8_t *pixels = read_pam(source, &width, &height);
@@ -129,12 +150,8 @@ static int encode(int level, int runs, const char *source, const char *output) {
         WebPMemoryWriterInit(&writer);
 
         pthread_t sampler;
-        long long before = heap_in_use();
-        if (run == 0) {
-            heap_peak = before;
-            sampling = 1;
-            if (pthread_create(&sampler, NULL, sample_heap, NULL) != 0) return 1;
-        }
+        long long before = run == 0 ? start_sampling(&sampler) : 0;
+        if (before < 0) return 1;
         double start = now_ms();
         WebPPicture picture;
         if (!WebPPictureInit(&picture)) return 1;
@@ -146,12 +163,7 @@ static int encode(int level, int runs, const char *source, const char *output) {
         picture.custom_ptr = &writer;
         if (!WebPEncode(&config, &picture)) return 1;
         double elapsed = now_ms() - start;
-        if (run == 0) {
-            sampling = 0;
-            pthread_join(sampler, NULL);
-            long long after = heap_in_use();
-            growth = (heap_peak > after ? heap_peak : after) - before;
-        }
+        if (run == 0) growth = stop_sampling(sampler, before);
         if (elapsed < best) best = elapsed;
         size = writer.size;
 
@@ -166,6 +178,58 @@ static int encode(int level, int runs, const char *source, const char *output) {
 
     printf("%zu\t%.3f\t%lld\n", size, best, growth);
     free(pixels);
+    return 0;
+}
+
+static int animate(int smallest, int runs, int count, char **sources) {
+    int width = 0, height = 0;
+    uint8_t **frames = calloc((size_t)count, sizeof *frames);
+    for (int index = 0; index < count; index++) {
+        frames[index] = read_pam(sources[index], &width, &height);
+        if (!frames[index]) return 1;
+    }
+
+    double best = 1e300;
+    size_t size = 0;
+    long long growth = 0;
+    for (int run = 0; run < runs; run++) {
+        pthread_t sampler;
+        long long before = run == 0 ? start_sampling(&sampler) : 0;
+        if (before < 0) return 1;
+        double start = now_ms();
+
+        WebPConfig config;
+        WebPAnimEncoderOptions options;
+        if (!WebPConfigInit(&config) || !WebPAnimEncoderOptionsInit(&options)) return 1;
+        config.lossless = 1;
+        config.exact = 1;
+        options.minimize_size = smallest;
+        WebPAnimEncoder *encoder = WebPAnimEncoderNew(width, height, &options);
+        if (!encoder) return 1;
+        for (int index = 0; index < count; index++) {
+            WebPPicture picture;
+            if (!WebPPictureInit(&picture)) return 1;
+            picture.use_argb = 1;
+            picture.width = width;
+            picture.height = height;
+            if (!WebPPictureImportRGBA(&picture, frames[index], width * 4)) return 1;
+            if (!WebPAnimEncoderAdd(encoder, &picture, index * 40, &config)) return 1;
+            WebPPictureFree(&picture);
+        }
+        WebPData file;
+        WebPDataInit(&file);
+        if (!WebPAnimEncoderAdd(encoder, NULL, count * 40, NULL)) return 1;
+        if (!WebPAnimEncoderAssemble(encoder, &file)) return 1;
+        WebPAnimEncoderDelete(encoder);
+
+        double elapsed = now_ms() - start;
+        if (run == 0) growth = stop_sampling(sampler, before);
+        if (elapsed < best) best = elapsed;
+        size = file.size;
+        WebPDataClear(&file);
+    }
+
+    printf("%zu\t%.3f\t%lld\n", size, best, growth);
     return 0;
 }
 
@@ -205,11 +269,15 @@ int main(int argc, char **argv) {
     if ((argc == 5 || argc == 6) && strcmp(argv[1], "-encode") == 0) {
         return encode(atoi(argv[2]), atoi(argv[3]), argv[4], argc == 6 ? argv[5] : NULL);
     }
+    if (argc >= 5 && strcmp(argv[1], "-animate") == 0) {
+        return animate(strcmp(argv[2], "smallest") == 0, atoi(argv[3]), argc - 4, argv + 4);
+    }
     if (argc == 4 && strcmp(argv[1], "-verify") == 0) {
         return verify(argv[2], argv[3]);
     }
     fprintf(stderr,
             "usage: lossless-oracle -encode <level> <runs> <source.pam> [<output.webp>]\n"
+            "       lossless-oracle -animate <default|smallest> <runs> <frame.pam>...\n"
             "       lossless-oracle -verify <source.webp> <candidate.webp>\n"
             "       lossless-oracle -version\n");
     return 2;
