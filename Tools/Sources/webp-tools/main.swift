@@ -14,8 +14,10 @@ let usage = """
            webp-tools animation-differential <iterations> [seed]
            webp-tools encoder-compare <corpus-directory> <cache-file>
            webp-tools encode-one <fast|balanced|best> <runs> <source.pam> <output.webp> [--inexact]
+           webp-tools animation-compare <corpus-directory>
            webp-tools metadata-check
            webp-tools encoder-differential <iterations> [seed] [keep-directory]
+           webp-tools animation-encoder-differential <iterations> [seed]
     """
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -54,6 +56,14 @@ do {
         }
         let seed = arguments.count == 3 ? UInt64(arguments[2]) : nil
         try runAnimationDifferentialTest(iterations: iterations, seed: seed ?? 1)
+    case ("animation-encoder-differential", 2...3):
+        guard let iterations = Int(arguments[1]) else {
+            throw ToolFailure(description: usage)
+        }
+        let seed = arguments.count == 3 ? UInt64(arguments[2]) : nil
+        try runAnimationEncoderDifferentialTest(iterations: iterations, seed: seed ?? 1)
+    case ("animation-compare", 2):
+        try compareAnimations(corpus: URL(fileURLWithPath: arguments[1]))
     case ("encode-one", 5...6):
         guard let runs = Int(arguments[2]), arguments.count == 5 || arguments[5] == "--inexact" else {
             throw ToolFailure(description: usage)

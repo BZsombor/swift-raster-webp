@@ -40,6 +40,12 @@ struct TestImage {
         }
     }
 
+    init(width: Int, height: Int, pixels: [UInt8]) {
+        self.width = width
+        self.height = height
+        self.pixels = pixels
+    }
+
     func writePAM(to url: URL) throws {
         let header = """
             P7

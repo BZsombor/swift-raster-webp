@@ -1,7 +1,8 @@
 import Foundation
+import RasterWebP
 
-/// One frame as `WebPAnimDecoder` renders it.
-struct OracleFrame {
+/// One frame as a decoder renders it.
+struct OracleFrame: Equatable {
     /// The time at which the frame ends, in milliseconds.
     let endTime: Int
     let hash: UInt64
@@ -20,6 +21,17 @@ func renderAnimation(_ file: URL, oracle: URL) throws -> [OracleFrame] {
         }
         return OracleFrame(endTime: endTime, hash: hash)
     }
+}
+
+/// Returns the frames of a file as this package's decoder renders them.
+func decodeAnimation(_ file: URL) throws -> [OracleFrame] {
+    var decoder = try WebPAnimationDecoder([UInt8](try Data(contentsOf: file)))
+    var frames: [OracleFrame] = []
+    while let frame = try decoder.nextFrame() {
+        let endTime = Int(((frame.timestamp + frame.duration) / .milliseconds(1)).rounded())
+        frames.append(OracleFrame(endTime: endTime, hash: frame.image.pixels.withUnsafeBytes(fnv1a)))
+    }
+    return frames
 }
 
 /// A frame of an animation that `webpmux` assembles.
