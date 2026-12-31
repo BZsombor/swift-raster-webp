@@ -116,4 +116,41 @@ struct DeterminismTests {
             "\"\(test.name)\": 0x\(String(hash, radix: 16, uppercase: true)),"
         )
     }
+
+    static let lossyCases: [(name: String, alpha: Bool, quality: Int, effort: WebPEncodingEffort)] =
+        efforts.flatMap { effort in
+            [("opaque, 0", false, 0), ("opaque, 75", false, 75), ("alpha, 75", true, 75), ("opaque, 100", false, 100)]
+                .map { ("\($0.0), \(effort.name)", $0.1, $0.2, effort.effort) }
+        }
+
+    static let lossyHashes: [String: UInt64] = [
+        "alpha, 75, balanced": 0xBD806F06C57183EC,
+        "alpha, 75, best": 0xC30FDDA4EC202304,
+        "alpha, 75, fast": 0x76856A85CD44E7C,
+        "opaque, 0, balanced": 0x6743C9587EBB3B9C,
+        "opaque, 0, best": 0xD70371FFF548BD3F,
+        "opaque, 0, fast": 0xD4A7F6B36FC920C4,
+        "opaque, 100, balanced": 0xD8A3826D6F8AE2E6,
+        "opaque, 100, best": 0x1DA3F602F07D5A1B,
+        "opaque, 100, fast": 0xC1C0B9BD801A7985,
+        "opaque, 75, balanced": 0x678CAF4A99890531,
+        "opaque, 75, best": 0x5591E9A344CBCB2F,
+        "opaque, 75, fast": 0xA3540DE2218AB453,
+    ]
+
+    @Test("Every lossy file has its recorded hash", arguments: lossyCases.indices)
+    func lossyGolden(index: Int) throws {
+        let test = Self.lossyCases[index]
+        var pixels = LossyEncoderTests.scene(width: 150, height: 101, seed: 11)
+        if test.alpha {
+            let icon = TestImage.icon(width: 150, height: 101, seed: 12)
+            for index in stride(from: 3, to: pixels.count, by: 4) { pixels[index] = icon[index] }
+        }
+        let options = WebPLossyEncodingOptions(quality: test.quality, effort: test.effort)
+        let hash = Self.fnv1a(try WebPEncoder.encodeLossy(pixels, width: 150, height: 101, options: options))
+        #expect(
+            Self.lossyHashes[test.name] == hash,
+            "\"\(test.name)\": 0x\(String(hash, radix: 16, uppercase: true)),"
+        )
+    }
 }
