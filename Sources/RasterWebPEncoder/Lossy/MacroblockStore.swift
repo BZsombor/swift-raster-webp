@@ -168,20 +168,24 @@ struct MacroblockReader {
             }
         }
 
-        if modes.luma != nil {
-            visitBlock(type: 1, first: 0, aboveBit: 8, leftBit: 8)
-        }
-        for block in 0..<16 {
-            visitBlock(
-                type: modes.luma == nil ? 3 : 0,
-                first: modes.luma == nil ? 0 : 1,
-                aboveBit: block & 3,
-                leftBit: block >> 2
-            )
-        }
-        for block in 0..<8 {
-            let plane = 4 + block >> 2 * 2
-            visitBlock(type: 2, first: 0, aboveBit: plane + block & 1, leftBit: plane + block >> 1 & 1)
+        // One loop for the second-order block, 16 luma and 8 chroma blocks keeps the code small.
+        var block = modes.luma == nil ? 0 : -1
+        while block < 24 {
+            let type: Int
+            let bits: (above: Int, left: Int)
+            if block < 0 {
+                type = 1
+                bits = (8, 8)
+            } else if block < 16 {
+                type = modes.luma == nil ? 3 : 0
+                bits = (block & 3, block &>> 2)
+            } else {
+                type = 2
+                let plane = block < 20 ? 4 : 6
+                bits = (plane &+ block & 1, plane &+ block &>> 1 & 1)
+            }
+            visitBlock(type: type, first: type == 0 ? 1 : 0, aboveBit: bits.above, leftBit: bits.left)
+            block &+= 1
         }
         nonzeroAbove[column] = above
         nonzeroLeft = left
