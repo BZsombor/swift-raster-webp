@@ -10,7 +10,7 @@ struct ARGBImage: ~Copyable {
     var pixels: [UInt32]
 
     /// Whether any pixel is not fully opaque.
-    let hasAlpha: Bool
+    var hasAlpha: Bool
 
     /// Whether the color of fully transparent pixels is set to zero.
     private let clearsTransparentColor: Bool
@@ -50,7 +50,15 @@ struct ARGBImage: ~Copyable {
     /// Copies the caller's pixels again, after the transforms have changed them. The source
     /// must be the one that the image was made from.
     mutating func reload(_ source: Span<UInt8>, bytesPerRow: Int, format: WebPPixelFormat) {
-        _ = Self.load(source, into: &pixels, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
+        let opaque = Self.load(
+            source,
+            into: &pixels,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow,
+            format: format
+        )
+        hasAlpha = opaque != 0xFF
         if clearsTransparentColor {
             clearTransparentColor()
         }

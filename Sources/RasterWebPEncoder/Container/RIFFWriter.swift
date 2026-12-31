@@ -104,6 +104,32 @@ struct RIFFWriter {
         }
     }
 
+    /// Where the flags of a frame are in its `ANMF` chunk, and the flag that makes its area
+    /// transparent before the next frame.
+    static var frameFlagsOffset: Int { 23 }
+    static var disposesToBackground: UInt8 { 0x01 }
+
+    /// The `ANMF` chunk of a frame up to its bitstream (section 2.7.1.1). ``endFrame(in:)``
+    /// completes the chunk.
+    static func frameHeader(_ area: FrameArea, milliseconds: UInt32, blends: Bool) -> [UInt8] {
+        var bytes: [UInt8] = []
+        beginChunk("ANMF", in: &bytes)
+        for value in [area.x / 2, area.y / 2, area.width - 1, area.height - 1] {
+            append(UInt32(value), byteCount: 3, to: &bytes)
+        }
+        append(milliseconds, byteCount: 3, to: &bytes)
+        bytes.append(blends ? 0 : 0x02)
+        beginChunk("VP8L", in: &bytes)
+        return bytes
+    }
+
+    /// Fills in the sizes of a frame that starts with ``frameHeader(_:milliseconds:blends:)`` and
+    /// ends with its bitstream.
+    static func endFrame(in bytes: inout [UInt8]) {
+        endChunk(at: frameFlagsOffset + 1, in: &bytes)
+        endChunk(at: 0, in: &bytes)
+    }
+
     /// Checks that a file of `byteCount` bytes can declare its size in the RIFF header.
     static func checkSize(_ byteCount: UInt64) throws(WebPError) {
         guard byteCount &- 8 <= UInt64(RIFFLimits.maximumRIFFSize) else {
