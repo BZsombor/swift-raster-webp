@@ -4,6 +4,15 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `WebPAnimationEncoder`, which writes animations with lossless frames, a loop count and metadata. It takes images of the whole canvas and stores only what changes between them, and every frame decodes to exactly its pixels. Durations are `Duration` values, whose rounding errors do not add up.
+- `WebPAnimationEncoder.appendLossless` for a `CGImage`, in `RasterWebPCoreGraphics`.
+
+### Changed
+
+- The error for metadata that makes a file too large has a more general message, because the frames of an animation can do the same.
+
 ## [1.0.0-rc.1] - 2026-12-31
 
 The API changed in six places. Code written for 0.5 must be adapted once; the compiler reports each place, and the entries under Changed give the replacements.

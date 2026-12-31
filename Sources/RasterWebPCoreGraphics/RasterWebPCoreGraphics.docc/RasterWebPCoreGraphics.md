@@ -63,3 +63,4 @@ On platforms without CoreGraphics, this module is empty.
 ### Encoding
 
 - ``RasterWebPEncoder/WebPEncoder``
+- ``RasterWebPEncoder/WebPAnimationEncoder``
