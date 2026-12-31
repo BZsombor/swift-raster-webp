@@ -75,14 +75,18 @@ enum LosslessEncoder {
         return best
     }
 
-    /// Applies the transforms of `choice` and writes the bitstream.
+    /// Applies the transforms of `choice` and writes the bitstream. The header is left out in an
+    /// `ALPH` chunk.
     static func write(
         _ image: inout ARGBImage,
         choice: TransformChoice,
         configuration: Configuration,
+        hasHeader: Bool = true,
         to writer: inout BitWriter
     ) {
-        writeHeader(image, to: &writer)
+        if hasHeader {
+            writeHeader(image, to: &writer)
+        }
 
         let width = image.width
         let height = image.height

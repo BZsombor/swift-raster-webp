@@ -1,0 +1,171 @@
+import Foundation
+import RasterWebP
+import Testing
+
+@testable import RasterWebPCore
+@testable import RasterWebPDecoder
+@testable import RasterWebPEncoder
+
+@Suite("Lossy encoder")
+struct LossyEncoderTests {
+    /// An image that looks a little like a photo: smooth shapes, edges, texture and noise.
+    static func scene(width: Int, height: Int, seed: UInt64) -> [UInt8] {
+        var generator = SplitMix64(state: seed)
+        let discs = (0..<6).map { _ in
+            (
+                x: generator.next(below: width), y: generator.next(below: height),
+                radius: 1 + generator.next(below: max(width, height)),
+                color: [generator.next(below: 200), generator.next(below: 200), generator.next(below: 200)],
+                texture: generator.next(below: 3) * 12
+            )
+        }
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                var color = [x * 100 / width + 60, y * 100 / height + 60, 120]
+                for disc in discs {
+                    let distance = (x - disc.x) * (x - disc.x) + (y - disc.y) * (y - disc.y)
+                    if distance < disc.radius * disc.radius {
+                        let texture = (x / 3 + y / 2) % 2 * disc.texture
+                        color = disc.color.map { $0 + texture + distance * 30 / (disc.radius * disc.radius) }
+                    }
+                }
+                pixels += color.map { UInt8(min($0 + generator.next(below: 5), 255)) } + [255]
+            }
+        }
+        return pixels
+    }
+
+    static let efforts: [WebPEncodingEffort] = [.fast, .balanced, .best]
+
+    /// The encoder predicts from the pixels that it expects a decoder to have. Without the loop
+    /// filter, the decoded planes must contain them.
+    @Test(arguments: efforts.indices)
+    func reconstructionMatchesTheDecoder(effort: Int) throws {
+        for (trial, size) in [(16, 16), (17, 33), (100, 75), (160, 96), (1, 1), (250, 40)].enumerated() {
+            for quality in [0, 30, 75, 95, 100] {
+                let (width, height) = size
+                let pixels =
+                    trial % 2 == 0
+                    ? Self.scene(width: width, height: height, seed: UInt64(trial))
+                    : TestImage.noise(width: width, height: height, seed: UInt64(trial))
+                try Self.checkReconstruction(
+                    pixels,
+                    width: width,
+                    height: height,
+                    quality: quality,
+                    effort: Self.efforts[effort]
+                )
+            }
+        }
+    }
+
+    static func checkReconstruction(
+        _ pixels: [UInt8],
+        width: Int,
+        height: Int,
+        quality: Int,
+        effort: WebPEncodingEffort
+    ) throws {
+        let configuration = LossyEncoder.Configuration(effort)
+        let (columnCount, rowCount) = ((width + 15) / 16, (height + 15) / 16)
+        var rows = MacroblockRow(width: width, height: height, bytesPerRow: width * 4, format: .rgba8)
+        var generator = SplitMix64(state: UInt64(quality))
+        let activities = (0..<(columnCount * rowCount)).map { _ in UInt8(generator.next(below: 200)) }
+        let segments = Segments(
+            quantizer: BaseQuantizer(quality: quality),
+            activities: activities,
+            weight: configuration.activityWeight
+        )
+        var encoder = MacroblockEncoder(
+            columnCount: columnCount,
+            effort: .init(
+                subblockCandidates: configuration.subblockCandidates,
+                optimizesLevels: configuration.optimizesLevels,
+                modePrice: 1
+            )
+        )
+        var store = MacroblockStore()
+        var bottomLuma: [[PixelEdge]] = []
+        var bottomChroma: [[PixelEdge]] = []
+        pixels.withElementSpan { pixels in
+            for row in 0..<rowCount {
+                rows.load(row, from: pixels)
+                encoder.encode(
+                    rows,
+                    row: row,
+                    segments: activities[(row * columnCount)...].prefix(columnCount).map {
+                        segments.segmentOfActivity[Int($0)]
+                    },
+                    quantizers: segments.quantizerIndexes.map { SegmentQuantizer(index: $0) },
+                    into: &store
+                )
+                bottomLuma.append(encoder.lumaAbove)
+                bottomChroma.append(encoder.chromaAbove)
+            }
+        }
+        var frame: [UInt8] = []
+        let writer = FrameWriter(
+            width: width,
+            height: height,
+            store: store,
+            segments: segments,
+            skipsEmptyMacroblocks: true,
+            filterStrength: 0
+        )
+        #expect(writer.write(to: &frame))
+
+        var budget = MemoryBudget(limit: 1 << 30)
+        let planes = try frame.withElementSpan { (input) throws(WebPError) in
+            try LossyDecoder.decodePlanes(
+                input: input,
+                payload: 0..<frame.count,
+                width: width,
+                height: height,
+                budget: &budget
+            )
+        }
+        for row in 0..<rowCount {
+            let luma = planes.y[((row * 16 + 15) * planes.lumaStride)...].prefix(planes.lumaStride)
+            #expect(
+                Array(luma) == bottomLuma[row].flatMap { edge in (0..<4).map { edge[$0] } },
+                "\(width)x\(height) q\(quality) row \(row) \(segments.quantizerIndexes) \(store.emptyCount) \(store.modes.count)"
+            )
+            for (plane, first) in [(planes.u, 0), (planes.v, 2)] {
+                let chroma = plane[((row * 8 + 7) * planes.chromaStride)...].prefix(planes.chromaStride)
+                let expected = (0..<columnCount).flatMap { column in
+                    (0..<8).map { bottomChroma[row][column * 4 + first + $0 / 4][$0 % 4] }
+                }
+                #expect(Array(chroma) == expected)
+            }
+        }
+    }
+
+    @Test func filesDecode() throws {
+        for (index, size) in [(1, 1), (15, 17), (64, 64), (130, 90)].enumerated() {
+            let (width, height) = size
+            for effort in Self.efforts {
+                let pixels = Self.scene(width: width, height: height, seed: UInt64(index))
+                let file = try WebPEncoder.encodeLossy(
+                    pixels,
+                    width: width,
+                    height: height,
+                    options: WebPLossyEncodingOptions(effort: effort)
+                )
+                let image = try WebPDecoder.decode(file)
+                #expect(image.width == width && image.height == height)
+                // Small images of strong colors lose the most when chroma is stored at half the resolution.
+                #expect(Self.psnr(image.pixels, pixels) > (width == 15 ? 20 : 30))
+            }
+        }
+    }
+
+    static func psnr(_ first: [UInt8], _ second: [UInt8]) -> Double {
+        var error = 0
+        for index in first.indices where index % 4 != 3 {
+            let difference = Int(first[index]) - Int(second[index])
+            error += difference * difference
+        }
+        return error == 0 ? 99 : 10 * log10(255 * 255 * Double(first.count / 4 * 3) / Double(error))
+    }
+}

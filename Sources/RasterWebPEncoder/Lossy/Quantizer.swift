@@ -1,0 +1,157 @@
+internal import RasterWebPCore
+
+/// The quantization of the coefficients of one kind of block. RFC 6386, section 14.1.
+///
+/// All blocks are in coding order here, so the DC coefficient comes first.
+struct BlockQuantizer {
+    /// The step of each coefficient.
+    private let steps: SIMD16<Int16>
+
+    /// `1 / step` with 20 fraction bits.
+    private let reciprocals: SIMD16<UInt32>
+
+    /// What is added before rounding down, with 20 fraction bits.
+    private let roundings: SIMD16<UInt32>
+
+    /// - Parameter rounding: The fraction from which on AC coefficients are rounded up is
+    ///   `1 - rounding / 100`. Less than half of them round up, because small levels cost more bits
+    ///   than they are worth.
+    init(dc: Int, ac: Int, rounding: Int = 40) {
+        func values(_ dc: Int, _ ac: Int) -> SIMD16<Int> {
+            var result = SIMD16(repeating: ac)
+            result[0] = dc
+            return result
+        }
+        steps = SIMD16(truncatingIfNeeded: values(dc, ac))
+        reciprocals = SIMD16(truncatingIfNeeded: values((1 << 20 + dc / 2) / dc, (1 << 20 + ac / 2) / ac))
+        // DC is rounded to the nearest level.
+        roundings = SIMD16(truncatingIfNeeded: values(1 << 19, 1 << 20 * rounding / 100))
+    }
+
+    /// Returns the levels of a block.
+    ///
+    /// Coefficients are at most 16,320 and their step is at least 8 where they are larger than
+    /// 4,096, so the products fit in 32 bits and the levels in the format's 11 bits.
+    @inline(always)
+    func quantize(_ coefficients: CoefficientBlock) -> CoefficientBlock {
+        let products = SIMD16<UInt32>(truncatingIfNeeded: coefficients.magnitudes) &* reciprocals
+        let levels = CoefficientBlock(truncatingIfNeeded: (products &+ roundings) &>> 20)
+        let sign = coefficients &>> 15
+        return (levels ^ sign) &- sign
+    }
+
+    @inline(always)
+    func dequantize(_ levels: CoefficientBlock) -> CoefficientBlock {
+        levels &* steps
+    }
+
+    /// Returns the levels that give the best balance between their distortion and their size.
+    ///
+    /// Every position chooses between the nearest level, the one below it, and zero. Starting at
+    /// the last position, the cheapest way to code the rest of the block is found for each context
+    /// that the position before it can leave behind.
+    ///
+    /// - Parameters:
+    ///   - distortionShift: The distortion of a squared coefficient error of 1, as a power of two.
+    ///   - lambda: The distortion that is worth 1/256 bit.
+    ///   - choices: Working memory for 16 values.
+    func optimize(
+        _ coefficients: CoefficientBlock,
+        type: Int,
+        first: Int,
+        context: Int,
+        distortionShift: Int64,
+        lambda: Int64,
+        costs: Span<UInt16>,
+        choices: inout MutableSpan<SIMD4<Int16>>
+    ) -> CoefficientBlock {
+        let magnitudes = coefficients.magnitudes
+        // The best cost from the next position on, for each of its contexts. A block that is
+        // coded to its last position does not end with a zero.
+        var next = SIMD4<Int64>(0, 0, 0, .max / 2)
+        // The distortion of the remaining coefficients if they are all zero.
+        var remainder: Int64 = 0
+        var position = 15
+        while position >= first {
+            let magnitude = Int64(magnitudes[position])
+            let step = Int64(steps[position])
+            let reciprocal = Int64(reciprocals[position])
+            let nearest = (magnitude &* reciprocal &+ 1 &<< 19) &>> 20
+            remainder &+= (magnitude &* magnitude) &<< distortionShift
+
+            var best = SIMD4<Int64>(repeating: .max)
+            var choice = SIMD4<Int16>(repeating: 0)
+            for context in 0..<3 {
+                let end = TokenCosts.costOfEnd(type: type, position: position, context: context, table: costs)
+                best[context] = remainder &+ lambda &* Int64(end)
+                choice[context] = -1
+            }
+            var level = Int(nearest)
+            while level >= 0 {
+                let error = magnitude &- Int64(level) &* step
+                let total = (error &* error) &<< distortionShift &+ next[TokenCosts.context(after: level)]
+                for context in 0..<4 {
+                    let cost = TokenCosts.cost(
+                        ofLevel: level,
+                        type: type,
+                        position: position,
+                        context: context,
+                        table: costs
+                    )
+                    let sum = total &+ lambda &* Int64(cost)
+                    if sum < best[context] {
+                        best[context] = sum
+                        choice[context] = Int16(truncatingIfNeeded: level)
+                    }
+                }
+                // After the nearest level and the one below it, only zero is tried.
+                level = level == Int(nearest) || level == 0 ? level &- 1 : 0
+            }
+            next = best
+            choices[position] = choice
+            position &-= 1
+        }
+
+        var levels = CoefficientBlock(repeating: 0)
+        var context = context
+        position = first
+        while position < 16 {
+            let level = choices[position][context]
+            if level < 0 { break }
+            levels[position] = coefficients[position] < 0 ? 0 &- level : level
+            context = TokenCosts.context(after: Int(level))
+            position &+= 1
+        }
+        return levels
+    }
+}
+
+/// The quantizers of a segment, and how its bits are weighed against distortion.
+struct SegmentQuantizer {
+    let luma: BlockQuantizer
+    let secondOrder: BlockQuantizer
+    let chroma: BlockQuantizer
+
+    /// The step of the AC coefficients of luma and chroma.
+    let acStep: Int
+
+    /// The distortion that is worth 1/256 bit when modes are chosen. Distortions are squared
+    /// errors of pixels with 16 fraction bits, so a bit is worth `5 / 256` times the square of the
+    /// step.
+    let lambda: Int64
+
+    /// The same when levels are chosen. It is smaller, because the levels that cost the most bits
+    /// for their squared error are the ones that keep fine texture visible.
+    let levelLambda: Int64
+
+    init(index: Int) {
+        let dc = Int(VP8Tables.dcQuantizers[index])
+        let ac = Int(VP8Tables.acQuantizers[index])
+        luma = BlockQuantizer(dc: dc, ac: ac)
+        secondOrder = BlockQuantizer(dc: 2 * dc, ac: max(ac * 155 / 100, 8))
+        chroma = BlockQuantizer(dc: min(dc, 132), ac: ac, rounding: 44)
+        acStep = ac
+        lambda = Int64(5 * ac * ac)
+        levelLambda = Int64(3 * ac * ac)
+    }
+}
