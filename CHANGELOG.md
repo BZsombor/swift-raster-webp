@@ -4,6 +4,14 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-02
+
+The code of the library is the same as in 1.0.0-rc.1. Code written for 0.5 must be adapted once, as the [notes of 1.0.0-rc.1](https://github.com/BZsombor/swift-raster-webp/releases/tag/1.0.0-rc.1) describe.
+
+### Changed
+
+- The guides show how to decode an animation from `Data`, which text of an error to display, and how to encode a WebP file again with its exact pixels and metadata.
+
 ## [1.0.0-rc.1] - 2026-12-31
 
 The API changed in six places. Code written for 0.5 must be adapted once; the compiler reports each place, and the entries under Changed give the replacements.
@@ -88,7 +96,8 @@ The API changed in six places. Code written for 0.5 must be adapted once; the co
 - RIFF container parsing.
 - `WebPImageInfo` for reading image properties without decoding pixels.
 
-[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/BZsombor/swift-raster-webp/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/1.0.0
 [1.0.0-rc.1]: https://github.com/BZsombor/swift-raster-webp/releases/tag/1.0.0-rc.1
 [0.5.1]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.1
 [0.5.0]: https://github.com/BZsombor/swift-raster-webp/releases/tag/0.5.0
