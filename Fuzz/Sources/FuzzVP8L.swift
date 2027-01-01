@@ -137,6 +137,8 @@ public func fuzzVP8L(_ data: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
     var options = WebPDecodingOptions()
     options.limits.maximumPixelCount = 1 << 16
     options.limits.maximumMemoryByteCount = 1 << 25
-    _ = try? WebPDecoder.decode(file, options: options)
+    file.withUnsafeBufferPointer { bytes in
+        checkIncrementalDecoding(bytes.span, cuts: Array(input.bytes.suffix(3)), options: options)
+    }
     return 0
 }

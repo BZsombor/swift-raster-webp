@@ -81,6 +81,58 @@ struct IncrementalDecoderTests {
         }
     }
 
+    // Encoders list the predictor transform first, so its output is final. Here another transform
+    // changes the rows after it, and the next rows must still be predicted from its own output.
+    @Test(arguments: [false, true])
+    func transformsAfterThePredictor(usesPalette: Bool) throws {
+        var generator = SplitMix64(state: 0x9E37)
+        let (width, height) = (37, 29)
+        let bytes = VP8LFile.make(width: width, height: height) { writer in
+            writer.write(1, bits: 1)
+            if usesPalette {
+                // Four colors, whose indexes are packed into one pixel for every four.
+                writer.write(3, bits: 2)
+                writer.write(3, bits: 8)
+                writer.write(0, bits: 1)
+                writer.writeSingleSymbolCode(50)
+                writer.writeConstantCodes(red: 7, blue: 90, alpha: 60)
+            } else {
+                // The subtract green transform.
+                writer.write(2, bits: 2)
+            }
+
+            // Blocks of 4x4 pixels that are all predicted from the pixel above.
+            writer.write(1, bits: 1)
+            writer.write(0, bits: 2)
+            writer.write(0, bits: 3)
+            writer.write(0, bits: 1)
+            writer.writeSingleSymbolCode(2)
+            writer.writeConstantCodes()
+
+            writer.writePlainImageHeader()
+            for alphabetSize in [280, 256, 256] {
+                writer.writeUniformCode(symbols: Set(0..<256), length: 8, alphabetSize: alphabetSize)
+            }
+            writer.writeSingleSymbolCode(0)
+            writer.writeSingleSymbolCode(0)
+            for _ in 0..<(width * height) {
+                writer.write(generator.pixel(), bits: 24)
+            }
+        }
+
+        let complete = try WebPDecoder.decode(bytes)
+        #expect(Set(complete.pixels).count > 4)
+        var decoder = WebPIncrementalDecoder()
+        for end in 0...bytes.count {
+            let rowCount = decoder.decodedRowCount
+            try decoder.update(Array(bytes[..<end]))
+            if decoder.decodedRowCount != rowCount {
+                expectRows(decoder.decodedRowCount, of: decoder.image(), match: complete, "at \(end)")
+            }
+        }
+        #expect(decoder.image() == complete)
+    }
+
     @Test func largerStillImagesAppearBeforeTheirEnd() throws {
         for (name, bytes) in [("mixed", PackageResources.mixed_webp), ("noise", PackageResources.noise_webp)] {
             var decoder = WebPIncrementalDecoder()
