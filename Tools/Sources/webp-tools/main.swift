@@ -16,6 +16,7 @@ let usage = """
            webp-tools encode-one <fast|balanced|best> <runs> <source.pam> <output.webp> [--inexact]
            webp-tools encode-animation <fast|balanced|best> <runs> <output.webp> <frame.pam>...
            webp-tools animation-compare <corpus-directory>
+           webp-tools lossy-animation-compare <corpus-directory>
            webp-tools encode-lossy <fast|balanced|best> <quality> <runs> <source.pam> <output.webp>
            webp-tools lossy-compare <corpus-directory> [category]...
            webp-tools metadata-check
@@ -68,6 +69,19 @@ do {
         try runAnimationEncoderDifferentialTest(iterations: iterations, seed: seed ?? 1)
     case ("animation-compare", 2):
         try compareAnimations(corpus: URL(fileURLWithPath: arguments[1]))
+    case ("lossy-animation-compare", 2):
+        try compareLossyAnimations(corpus: URL(fileURLWithPath: arguments[1]))
+    case ("encode-lossy-animation", 6...):
+        guard let quality = Int(arguments[2]), let runs = Int(arguments[3]) else {
+            throw ToolFailure(description: usage)
+        }
+        try encodeLossyAnimation(
+            effort: arguments[1],
+            quality: quality,
+            runs: runs,
+            sources: arguments[5...].map { URL(fileURLWithPath: $0) },
+            output: URL(fileURLWithPath: arguments[4])
+        )
     case ("encode-animation", 5...):
         guard let runs = Int(arguments[2]) else {
             throw ToolFailure(description: usage)

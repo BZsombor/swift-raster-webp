@@ -55,7 +55,7 @@ func compareLossyEncoders(corpus: URL, categories: [String]) throws {
         let jobs = images.indices.flatMap { image in
             encoders.indices.flatMap { encoder in qualities.map { (image: image, encoder: encoder, quality: $0) } }
         }
-        let results = Results(count: jobs.count)
+        let results = Results<Sample>(count: jobs.count)
         DispatchQueue.concurrentPerform(iterations: jobs.count) { index in
             let job = jobs[index]
             let output = work.appendingPathComponent("\(index).webp")
@@ -184,20 +184,20 @@ private func logarithmicDifference(_ reference: [Sample], _ candidate: [Sample],
 }
 
 /// Collects the results of parallel measurements.
-private final class Results: @unchecked Sendable {
+final class Results<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var results: [Result<Sample, any Error>?]
+    private var results: [Result<Value, any Error>?]
 
     init(count: Int) {
         results = Array(repeating: nil, count: count)
     }
 
-    func store(at index: Int, _ measurement: () throws -> Sample) {
+    func store(at index: Int, _ measurement: () throws -> Value) {
         let result = Result(catching: measurement)
         lock.withLock { results[index] = result }
     }
 
-    func values() throws -> [Sample] {
+    func values() throws -> [Value] {
         try results.compactMap { try $0?.get() }
     }
 }
