@@ -199,7 +199,8 @@ static int encode(int level, int method, float quality, int runs, const char *so
     return 0;
 }
 
-static int animate(int smallest, int runs, int count, char **sources) {
+// Encodes frames without loss, or with loss if the quality is not negative.
+static int animate(int smallest, float quality, int runs, const char *output, int count, char **sources) {
     int width = 0, height = 0;
     uint8_t **frames = calloc((size_t)count, sizeof *frames);
     for (int index = 0; index < count; index++) {
@@ -219,8 +220,9 @@ static int animate(int smallest, int runs, int count, char **sources) {
         WebPConfig config;
         WebPAnimEncoderOptions options;
         if (!WebPConfigInit(&config) || !WebPAnimEncoderOptionsInit(&options)) return 1;
-        config.lossless = 1;
-        config.exact = 1;
+        config.lossless = quality < 0;
+        config.exact = quality < 0;
+        if (quality >= 0) config.quality = quality;
         options.minimize_size = smallest;
         WebPAnimEncoder *encoder = WebPAnimEncoderNew(width, height, &options);
         if (!encoder) return 1;
@@ -244,6 +246,10 @@ static int animate(int smallest, int runs, int count, char **sources) {
         if (run == 0) growth = stop_sampling(sampler, before);
         if (elapsed < best) best = elapsed;
         size = file.size;
+        if (output && run == 0) {
+            FILE *stream = fopen(output, "wb");
+            if (!stream || fwrite(file.bytes, 1, file.size, stream) != file.size || fclose(stream) != 0) return 1;
+        }
         WebPDataClear(&file);
     }
 
@@ -371,7 +377,10 @@ int main(int argc, char **argv) {
         return compare_quality(argv[2], argv[3]);
     }
     if (argc >= 5 && strcmp(argv[1], "-animate") == 0) {
-        return animate(strcmp(argv[2], "smallest") == 0, atoi(argv[3]), argc - 4, argv + 4);
+        return animate(strcmp(argv[2], "smallest") == 0, -1, atoi(argv[3]), NULL, argc - 4, argv + 4);
+    }
+    if (argc >= 6 && strcmp(argv[1], "-animate-lossy") == 0) {
+        return animate(0, (float)atof(argv[2]), atoi(argv[3]), argv[4], argc - 5, argv + 5);
     }
     if (argc == 4 && strcmp(argv[1], "-verify") == 0) {
         return verify(argv[2], argv[3]);
@@ -379,6 +388,7 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "usage: encoder-oracle -encode <level> <runs> <source.pam> [<output.webp>]\n"
             "       encoder-oracle -animate <default|smallest> <runs> <frame.pam>...\n"
+            "       encoder-oracle -animate-lossy <quality> <runs> <output.webp> <frame.pam>...\n"
             "       encoder-oracle -encode-lossy <method> <quality> <runs> <source.pam> [<output.webp>]\n"
             "       encoder-oracle -quality <source.pam> <candidate.webp>\n"
             "       encoder-oracle -verify <source.webp> <candidate.webp>\n"

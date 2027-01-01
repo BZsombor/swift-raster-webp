@@ -13,8 +13,9 @@ public import RasterWebPCore
 /// let file = try encoder.finish()
 /// ```
 ///
-/// The file has one frame for every appended one, even if nothing changes, and a decoder returns
-/// exactly the appended pixels. The encoder keeps the encoded frames and one canvas in memory.
+/// The file has one frame for every appended one, even if nothing changes. A decoder returns
+/// exactly the pixels of a lossless frame, and similar ones for a lossy frame, which is much smaller
+/// for photos and video. Both kinds can be mixed. The encoder keeps the encoded frames and one canvas in memory.
 ///
 /// To make files smaller, the encoder may store unchanged pixels as transparent ones. The file
 /// then declares that it contains transparency, even if every frame is opaque.
@@ -38,11 +39,15 @@ public struct WebPAnimationEncoder: Sendable {
     private var frameByteCount: UInt64 = 0
     private var hasAlpha = false
 
-    /// The pixels that a decoder shows after the last frame, which starts out transparent.
-    private var canvas: [UInt32]
+    /// The pixels that the frames so far stored last, which start out transparent. A decoder shows
+    /// exactly these outside of `inexactArea`.
+    private(set) var canvas: [UInt32]
 
     /// The area that the last frame covers.
-    private var lastArea: FrameArea?
+    private(set) var lastArea: FrameArea?
+
+    /// The area with every pixel that a decoder shows with loss.
+    private(set) var inexactArea: FrameArea?
 
     /// The time at which the last frame ends, before rounding.
     private var endTime = Duration.zero
@@ -96,9 +101,7 @@ public struct WebPAnimationEncoder: Sendable {
         pixelFormat: WebPPixelFormat = .rgba8,
         options: WebPLosslessEncodingOptions = WebPLosslessEncodingOptions()
     ) throws(WebPError) {
-        guard .zero <= duration, duration <= Self.maximumDuration else {
-            throw WebPError(.invalidDuration)
-        }
+        let milliseconds = try self.milliseconds(for: duration)
         func loadFrame() throws(WebPError) -> ARGBImage {
             try ARGBImage(
                 pixels,
@@ -110,7 +113,7 @@ public struct WebPAnimationEncoder: Sendable {
             )
         }
 
-        let change = Self.change(from: canvas, to: try loadFrame(), lastArea: lastArea)
+        let change = Self.change(from: canvas, to: try loadFrame(), lastArea: lastArea, inexactArea: inexactArea)
         let area = change.difference.area
         // Loading the frame checked that the pixels hold the canvas, so they hold the area too.
         let start = area.y &* bytesPerRow &+ area.x &* pixelFormat.bytesPerPixel
@@ -119,22 +122,17 @@ public struct WebPAnimationEncoder: Sendable {
             bytesPerRow: bytesPerRow,
             pixelFormat: pixelFormat,
             change: change,
-            milliseconds: Self.milliseconds(endTime + duration) - Self.milliseconds(endTime),
+            milliseconds: milliseconds,
             options: options
         )
-        try RIFFWriter.checkSize(container.overheadByteCount &+ frameByteCount &+ UInt64(frame.chunk.count))
-        let canvas = try loadFrame().pixels
-
-        // Nothing can fail from here on, so an error leaves the encoder as it was.
-        if change.clearsLastArea {
-            frames[frames.count - 1][RIFFWriter.frameFlagsOffset] |= RIFFWriter.disposesToBackground
-        }
-        frames.append(frame.chunk)
-        frameByteCount += UInt64(frame.chunk.count)
-        hasAlpha = hasAlpha || frame.hasAlpha
-        lastArea = area
-        endTime += duration
-        self.canvas = canvas
+        try append(
+            frame,
+            area: area,
+            clearsLastArea: change.clearsLastArea,
+            duration: duration,
+            canvas: try loadFrame().pixels,
+            inexactArea: nil
+        )
     }
 
     /// Appends a frame of tightly packed pixels without loss.
@@ -217,6 +215,7 @@ public struct WebPAnimationEncoder: Sendable {
         frameByteCount = 0
         hasAlpha = false
         lastArea = nil
+        inexactArea = nil
         endTime = .zero
         canvas.withMutableElementSpan { $0.update(repeating: 0) }
         return file
@@ -224,6 +223,41 @@ public struct WebPAnimationEncoder: Sendable {
 }
 
 extension WebPAnimationEncoder {
+    /// An encoded frame: its complete `ANMF` chunk, and whether it stores transparency.
+    typealias Frame = (chunk: [UInt8], hasAlpha: Bool)
+
+    /// The whole milliseconds that the next frame stores as its duration.
+    func milliseconds(for duration: Duration) throws(WebPError) -> UInt32 {
+        guard .zero <= duration, duration <= Self.maximumDuration else {
+            throw WebPError(.invalidDuration)
+        }
+        return UInt32(Self.milliseconds(endTime + duration) - Self.milliseconds(endTime))
+    }
+
+    /// Appends an encoded frame, after which `canvas` and `inexactArea` describe the canvas. If the
+    /// file gets too large, the encoder stays as it was.
+    mutating func append(
+        _ frame: consuming Frame,
+        area: FrameArea,
+        clearsLastArea: Bool,
+        duration: Duration,
+        canvas: consuming [UInt32],
+        inexactArea: FrameArea?
+    ) throws(WebPError) {
+        let byteCount = UInt64(frame.chunk.count)
+        try RIFFWriter.checkSize(container.overheadByteCount &+ frameByteCount &+ byteCount)
+        if clearsLastArea {
+            frames[frames.count - 1][RIFFWriter.frameFlagsOffset] |= RIFFWriter.disposesToBackground
+        }
+        frameByteCount += byteCount
+        hasAlpha = hasAlpha || frame.hasAlpha
+        frames.append(frame.chunk)
+        lastArea = area
+        endTime += duration
+        self.canvas = canvas
+        self.inexactArea = inexactArea
+    }
+
     /// What a frame changes, and on which canvas.
     private struct Change {
         let difference: FrameDifference
@@ -237,16 +271,20 @@ extension WebPAnimationEncoder {
     private static func change(
         from canvas: [UInt32],
         to frame: consuming ARGBImage,
-        lastArea: FrameArea?
+        lastArea: FrameArea?,
+        inexactArea: FrameArea?
     ) -> Change {
         let width = frame.width
         let hasAlpha = frame.hasAlpha
         return frame.pixels.withElementSpan { frame in
             canvas.withElementSpan { canvas in
-                let kept = FrameDifference(of: frame, from: canvas, width: width, clearing: nil)
+                func difference(clearing cleared: FrameArea?) -> FrameDifference {
+                    FrameDifference(of: frame, from: canvas, width: width, clearing: cleared, inexact: inexactArea)
+                }
+                let kept = difference(clearing: nil)
                 // Clearing only helps where something becomes transparent.
                 if hasAlpha, let lastArea {
-                    let cleared = FrameDifference(of: frame, from: canvas, width: width, clearing: lastArea)
+                    let cleared = difference(clearing: lastArea)
                     if cleared.area.pixelCount < kept.area.pixelCount {
                         return Change(difference: cleared, clearsLastArea: true)
                     }
@@ -265,9 +303,9 @@ extension WebPAnimationEncoder {
         bytesPerRow: Int,
         pixelFormat: WebPPixelFormat,
         change: Change,
-        milliseconds: Int64,
+        milliseconds: UInt32,
         options: WebPLosslessEncodingOptions
-    ) throws(WebPError) -> (chunk: [UInt8], hasAlpha: Bool) {
+    ) throws(WebPError) -> Frame {
         let area = change.difference.area
         let cleared = change.clearsLastArea ? lastArea : nil
         let configuration = LosslessEncoder.Configuration(options.effort)
@@ -284,7 +322,13 @@ extension WebPAnimationEncoder {
         }
         func clearUnchanged(_ image: inout ARGBImage) {
             canvas.withElementSpan {
-                image.clearUnchangedPixels(of: area, on: $0, canvasWidth: width, clearing: cleared)
+                image.clearUnchangedPixels(
+                    of: area,
+                    on: $0,
+                    canvasWidth: width,
+                    clearing: cleared,
+                    inexact: inexactArea
+                )
             }
         }
 
@@ -304,11 +348,24 @@ extension WebPAnimationEncoder {
             }
         }
 
-        let header = RIFFWriter.frameHeader(area, milliseconds: UInt32(milliseconds), blends: blends)
-        var writer = BitWriter(appendingTo: header)
-        LosslessEncoder.write(&image, choice: best.choice, configuration: configuration, to: &writer)
-        var chunk = writer.finish()
-        RIFFWriter.endFrame(in: &chunk)
+        let header = RIFFWriter.frameHeader(area, milliseconds: milliseconds, blends: blends)
+        return Self.write(&image, choice: best.choice, configuration: configuration, header: header)
+    }
+
+    /// Writes a lossless image after the header of its frame.
+    static func write(
+        _ image: inout ARGBImage,
+        choice: TransformChoice,
+        configuration: LosslessEncoder.Configuration,
+        header: [UInt8]
+    ) -> Frame {
+        var chunk = header
+        RIFFWriter.beginChunk("VP8L", in: &chunk)
+        var writer = BitWriter(appendingTo: consume chunk)
+        LosslessEncoder.write(&image, choice: choice, configuration: configuration, to: &writer)
+        chunk = writer.finish()
+        RIFFWriter.endChunk(at: header.count, in: &chunk)
+        RIFFWriter.endChunk(at: 0, in: &chunk)
         return (chunk, image.hasAlpha)
     }
 

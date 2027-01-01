@@ -4,7 +4,7 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
-It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless and lossy images, and animations with lossless frames.
+It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless and lossy images and animations.
 
 ## Requirements
 
@@ -95,6 +95,12 @@ for image in images {
 let file = try encoder.finish()
 ```
 
+For photos and video, append lossy frames instead, or mix both kinds. Changes too small to be stored at the chosen quality, like the noise of a camera, are left out:
+
+```swift
+try encoder.appendLossy(image, duration: .milliseconds(40), options: options)
+```
+
 Read the properties of a file without decoding it, and its color profile and metadata:
 
 ```swift
@@ -180,6 +186,8 @@ Animations of ten lossless frames, compared with libwebp 1.6.0's `WebPAnimEncode
 
 These are not recordings, and real animations can give other results. [The measurements](docs/performance/m7-animation-encoder.md) list every animation.
 
+Lossy animations, compared with `img2webp -lossy` at quality 75 in 21 kinds of changes, are 52% smaller on average in the five with camera noise. In 14 others they are 1% smaller, but only because of one animation with two distant icons: without it, they are 1% larger. The two with faint changes are twice as large, because this package keeps changes that libwebp leaves out. On average, the frames are slightly closer to the originals. [The measurements](docs/performance/m7-lossy-animation.md) show where this is not so.
+
 ## Roadmap
 
 - [x] RIFF container parsing and image properties
@@ -190,10 +198,10 @@ These are not recordings, and real animations can give other results. [The measu
 - [ ] The 1.0 release
 - [x] Animation encoding with lossless frames
 - [x] Lossy encoding (VP8) with alpha
+- [x] Lossy frames in encoded animations
 
 Ideas for later versions, without a schedule or a promise:
 
-- [ ] Lossy frames in encoded animations
 - [ ] Decoding a file while it arrives
 - [ ] Decoding row by row, for thumbnails of large images
 

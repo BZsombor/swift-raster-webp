@@ -2,7 +2,7 @@
 //
 // The input chooses the size of the canvas and, for every frame, the options, the duration and
 // which pixels change to what. The file must decode to the encoded frames and times, or the
-// harness stops.
+// harness stops. Of lossy frames, only the alpha is compared.
 
 import RasterWebPCore
 import RasterWebPDecoder
@@ -42,7 +42,7 @@ public func fuzzAnimationEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) ->
     let loopCount = input.value(below: 0x10000)
 
     var pixels = [UInt8](repeating: 0, count: width * height * 4)
-    var expected: [(pixels: [UInt8], start: Duration)] = []
+    var expected: [(pixels: [UInt8], start: Duration, isLossy: Bool)] = []
     var time = Duration.zero
 
     let file: [UInt8]
@@ -68,19 +68,24 @@ public func fuzzAnimationEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) ->
                 }
             }
 
-            var options = WebPLosslessEncodingOptions()
-            options.effort = [WebPEncodingEffort.fast, .balanced, .best][Int(flags % 3)]
-            options.preservesTransparentColor = flags & 0x10 == 0
+            let effort = [WebPEncodingEffort.fast, .balanced, .best][Int(flags % 3)]
             let duration = Duration.microseconds(input.value(below: 0x10000))
-            try encoder.appendLossless(pixels, duration: duration, options: options)
-
             var shown = pixels
-            if !options.preservesTransparentColor {
-                for index in stride(from: 0, to: shown.count, by: 4) where shown[index + 3] == 0 {
-                    shown.replaceSubrange(index..<index + 4, with: [0, 0, 0, 0])
+            let isLossy = flags & 0x20 != 0
+            if isLossy {
+                let options = WebPLossyEncodingOptions(quality: input.value(below: 101), effort: effort)
+                try encoder.appendLossy(pixels, duration: duration, options: options)
+            } else {
+                var options = WebPLosslessEncodingOptions(effort: effort)
+                options.preservesTransparentColor = flags & 0x10 == 0
+                try encoder.appendLossless(pixels, duration: duration, options: options)
+                if !options.preservesTransparentColor {
+                    for index in stride(from: 0, to: shown.count, by: 4) where shown[index + 3] == 0 {
+                        shown.replaceSubrange(index..<index + 4, with: [0, 0, 0, 0])
+                    }
                 }
             }
-            expected.append((shown, time))
+            expected.append((shown, time, isLossy))
             time += duration
         } while !input.isAtEnd && expected.count < 12
         file = try encoder.finish()
@@ -96,7 +101,14 @@ public func fuzzAnimationEncoder(_ data: UnsafePointer<UInt8>?, _ count: Int) ->
         guard let decoded = try? decoder.nextFrame() else {
             preconditionFailure("A frame is missing or does not decode")
         }
-        precondition(decoded.image.pixels == frame.pixels, "The pixels changed")
+        let shown = decoded.image.pixels
+        if frame.isLossy {
+            for index in stride(from: 3, to: shown.count, by: 4) {
+                precondition(shown[index] == frame.pixels[index], "The alpha changed")
+            }
+        } else {
+            precondition(shown == frame.pixels, "The pixels changed")
+        }
         // The start of a frame is rounded to the nearest millisecond.
         let error = decoded.timestamp - frame.start
         precondition(error > .microseconds(-500) && error <= .microseconds(500), "The time changed")
