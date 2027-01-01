@@ -110,8 +110,8 @@ struct RIFFWriter {
     static var frameFlagsOffset: Int { 23 }
     static var disposesToBackground: UInt8 { 0x01 }
 
-    /// The `ANMF` chunk of a frame up to its bitstream (section 2.7.1.1). ``endFrame(in:)``
-    /// completes the chunk.
+    /// The `ANMF` chunk of a frame up to the chunks of its image (section 2.7.1.1).
+    /// ``endChunk(at:in:)`` completes it.
     static func frameHeader(_ area: FrameArea, milliseconds: UInt32, blends: Bool) -> [UInt8] {
         var bytes: [UInt8] = []
         beginChunk("ANMF", in: &bytes)
@@ -120,15 +120,7 @@ struct RIFFWriter {
         }
         append(milliseconds, byteCount: 3, to: &bytes)
         bytes.append(blends ? 0 : 0x02)
-        beginChunk("VP8L", in: &bytes)
         return bytes
-    }
-
-    /// Fills in the sizes of a frame that starts with ``frameHeader(_:milliseconds:blends:)`` and
-    /// ends with its bitstream.
-    static func endFrame(in bytes: inout [UInt8]) {
-        endChunk(at: frameFlagsOffset + 1, in: &bytes)
-        endChunk(at: 0, in: &bytes)
     }
 
     /// Checks that a file of `byteCount` bytes can declare its size in the RIFF header.

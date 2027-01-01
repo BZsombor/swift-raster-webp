@@ -364,12 +364,26 @@
             }
         }
 
+        @Test("Lossy frames look like their images")
+        func lossyFrames() throws {
+            let image = try makeImage(everyAlpha, width: 256, height: 256, info: CGImageAlphaInfo.last.rawValue)
+            var encoder = try WebPAnimationEncoder(width: 256, height: 256)
+            try encoder.appendLossy(image, duration: .milliseconds(100), options: .init(quality: 90))
+            var decoder = try WebPAnimationDecoder(try encoder.finish())
+            #expect(
+                try decoder.nextFrame()?.image.pixels
+                    == WebPDecoder.decode(WebPEncoder.encodeLossy(image, options: .init(quality: 90))).pixels
+            )
+        }
+
         @Test("An image of another size is rejected")
         func size() throws {
             var encoder = try WebPAnimationEncoder(width: 256, height: 255)
             let image = try makeImage(everyAlpha, width: 256, height: 256, info: CGImageAlphaInfo.last.rawValue)
             let error = #expect(throws: WebPError.self) { try encoder.appendLossless(image, duration: .zero) }
             #expect(error?.kind == .invalidImage)
+            let lossyError = #expect(throws: WebPError.self) { try encoder.appendLossy(image, duration: .zero) }
+            #expect(lossyError == error)
         }
     }
 #endif

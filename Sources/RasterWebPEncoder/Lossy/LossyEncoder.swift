@@ -50,6 +50,35 @@ enum LossyEncoder {
     ) throws(WebPError) -> [UInt8] {
         try ARGBImage.validate(pixels.count, width: width, height: height, bytesPerRow: bytesPerRow, format: format)
         let container = try RIFFWriter(width: width, height: height, metadata: metadata)
+        var file = try encode(
+            pixels,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow,
+            format: format,
+            options: options,
+            maximumFirstPartitionSize: maximumFirstPartitionSize,
+            opaqueHeader: container.header(hasAlpha: false),
+            alphaHeader: container.header(hasAlpha: true, isExtended: true)
+        ).bytes
+        try container.finish(&file)
+        return file
+    }
+
+    /// Encodes pixels that were checked as the chunks of an image: `ALPH`, if any pixel is not
+    /// opaque, and `VP8 `. They follow one of the headers, depending on whether there is an `ALPH`
+    /// chunk.
+    static func encode(
+        _ pixels: Span<UInt8>,
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        format: WebPPixelFormat,
+        options: WebPLossyEncodingOptions,
+        maximumFirstPartitionSize: Int = Self.maximumFirstPartitionSize,
+        opaqueHeader: [UInt8],
+        alphaHeader: [UInt8]
+    ) throws(WebPError) -> (bytes: [UInt8], hasAlpha: Bool) {
         let configuration = Configuration(options.effort)
         let quantizer = BaseQuantizer(quality: options.quality)
 
@@ -57,7 +86,7 @@ enum LossyEncoder {
         let activities = activities(of: &rows, in: pixels, rowCount: (height + 15) / 16)
         let hasAlpha = !rows.isOpaque
 
-        var file = container.header(hasAlpha: hasAlpha, isExtended: hasAlpha)
+        var file = hasAlpha ? alphaHeader : opaqueHeader
         if hasAlpha {
             try appendAlpha(
                 of: pixels,
@@ -101,8 +130,7 @@ enum LossyEncoder {
             file.removeSubrange(frameOffset...)
         }
         RIFFWriter.endChunk(at: chunkOffset, in: &file)
-        try container.finish(&file)
-        return file
+        return (file, hasAlpha)
     }
 
     /// Reads the image once to find out how busy each macroblock is.

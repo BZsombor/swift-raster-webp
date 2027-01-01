@@ -58,6 +58,14 @@ struct EncodingSnippets {
         #expect(try WebPDecoder.decode(file) == images[0])
     }
 
+    @Test func lossyAnimation() throws {
+        let options = WebPLossyEncodingOptions(quality: 80)
+        let image = try WebPImage(pixels: pixels, width: 640, height: 480)
+        var encoder = try WebPAnimationEncoder(width: 640, height: 480)
+        try encoder.appendLossy(image, duration: .milliseconds(40), options: options)
+        #expect(try WebPImageInfo(parsing: encoder.finish()).compression == .lossy)
+    }
+
     @Test func transparentColor() throws {
         let options = WebPLosslessEncodingOptions(preservesTransparentColor: false)
         let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, options: options)

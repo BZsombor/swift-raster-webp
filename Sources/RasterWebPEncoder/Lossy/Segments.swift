@@ -143,6 +143,10 @@ struct BaseQuantizer {
         logStep = whole + (Self.logStep(min(index / 10 + 1, 127)) - whole) * (index % 10) / 10
     }
 
+    /// The step of AC coefficients. Its square root is about the error of a pixel that the encoder
+    /// causes, as measured on photos at qualities from 50 to 95.
+    var acStep: Int { Int(VP8Tables.acQuantizers[index(scaledBy: 0)]) }
+
     /// The quantizer index whose step is the closest to the base step times `2^(offset / 65536)`.
     func index(scaledBy offset: Int) -> Int {
         var best = (index: 0, distance: Int.max)

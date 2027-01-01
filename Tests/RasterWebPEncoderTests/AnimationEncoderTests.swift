@@ -8,7 +8,7 @@ struct AnimationEncoderTests {
     static let efforts: [WebPEncodingEffort] = [.fast, .balanced, .best]
 
     /// Returns a copy of an RGBA image with a rectangle of one color.
-    private static func filling(
+    static func filling(
         _ pixels: [UInt8],
         width: Int,
         _ x: Range<Int>,
@@ -26,7 +26,7 @@ struct AnimationEncoderTests {
 
     /// Frames of 31 × 23 pixels with every kind of change: opaque, translucent and transparent
     /// pixels, a transparent pixel that only changes its color, and no change at all.
-    private static let frames: [[UInt8]] = {
+    static let frames: [[UInt8]] = {
         let base = TestImage.smooth(width: 31, height: 23, seed: 3)
         var frames = [base]
         func append(_ x: Range<Int>, _ y: Range<Int>, _ color: [UInt8]) {
@@ -45,7 +45,7 @@ struct AnimationEncoderTests {
         return frames
     }()
 
-    private static func decode(_ file: [UInt8]) throws -> [WebPAnimationFrame] {
+    static func decode(_ file: [UInt8]) throws -> [WebPAnimationFrame] {
         var decoder = try WebPAnimationDecoder(file)
         var frames: [WebPAnimationFrame] = []
         while let frame = try decoder.nextFrame() {
