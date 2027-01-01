@@ -67,6 +67,8 @@ do {
 }
 ```
 
+Use the description and not `localizedDescription`, which returns only a generic text, because the package does not import Foundation.
+
 A decoding call that fails returns no pixels. When it writes into your own memory, that memory can contain a part of the image.
 
 ## Treat metadata as untrusted

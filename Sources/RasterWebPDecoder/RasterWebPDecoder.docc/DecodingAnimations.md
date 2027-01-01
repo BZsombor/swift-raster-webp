@@ -25,6 +25,15 @@ The last frame stays visible for its `duration`.
 
 Durations are reported as the file stores them, and a file can store 0. A player should apply a minimum of its own, because an animation of such frames would otherwise run without a pause.
 
+## Decode Foundation data
+
+The decoder keeps the file while it decodes the frames, so it takes an array instead of a `Span`. Copy the bytes of a `Data` value into one:
+
+```swift
+let data = try Data(contentsOf: url)
+var decoder = try WebPAnimationDecoder([UInt8](data))
+```
+
 ## Repeat an animation
 
 The file says how many times the animation plays, where 0 means forever. ``WebPAnimationDecoder/reset()`` returns to the first frame:

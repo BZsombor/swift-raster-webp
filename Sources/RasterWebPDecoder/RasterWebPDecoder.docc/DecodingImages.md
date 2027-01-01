@@ -34,6 +34,8 @@ let image = try WebPDecoder.decode(data.span)
 
 This works on every system version that the package supports. In contrast, the `span` property of `Array` needs macOS 26 or iOS 26, so ``WebPDecoder`` also accepts an array directly.
 
+``WebPAnimationDecoder`` accepts only an array. <doc:DecodingAnimations> shows how to pass `Data` to it.
+
 ## Decode away from the main actor
 
 Decoding runs on the thread that calls it and uses no other threads. ``WebPDecoder`` has no shared state, so several images can be decoded at the same time. The image is `Sendable`, so a concurrent function can decode it for the user interface:

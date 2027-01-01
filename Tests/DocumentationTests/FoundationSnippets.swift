@@ -36,6 +36,14 @@ struct FoundationSnippets {
             }
         }
 
+        @Test func decodeAnimationData() async throws {
+            try await withFile { url in
+                let data = try Data(contentsOf: url)
+                var decoder = try WebPAnimationDecoder([UInt8](data))
+                #expect(try decoder.nextFrame() != nil)
+            }
+        }
+
         @Test func decodeConcurrently() async throws {
             try await withFile { url in
                 let image = try await loadImage(at: url)
