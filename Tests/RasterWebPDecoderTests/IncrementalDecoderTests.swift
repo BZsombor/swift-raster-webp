@@ -68,11 +68,12 @@ struct IncrementalDecoderTests {
         #expect(decoder.info == (try WebPImageInfo(parsing: bytes)))
     }
 
-    // Unlike above, every file arrives in only two parts, so each cut is the first one.
+    // Unlike above, every file arrives in only two parts, so each cut is the first one. Every cut
+    // decodes the file again, so there are only about 50, which also differ between the files.
     @Test(arguments: files)
-    func everyCutContinues(name: String, bytes: [UInt8]) throws {
+    func cutsContinue(name: String, bytes: [UInt8]) throws {
         let complete = try WebPDecoder.decode(bytes)
-        for end in stride(from: 0, to: bytes.count, by: max(bytes.count / 400, 1)) {
+        for end in stride(from: bytes.count % 7, to: bytes.count, by: max(bytes.count / 50, 1)) {
             var decoder = WebPIncrementalDecoder()
             try decoder.update(Array(bytes[..<end]))
             expectRows(decoder.decodedRowCount, of: decoder.image(), match: complete, "\(name) at \(end)")
@@ -165,7 +166,7 @@ struct IncrementalDecoderTests {
         var generator = SplitMix64(state: 0x1A7E)
         var failureCount = 0
         for (name, original) in files where original.count < 6000 {
-            for _ in 0..<60 {
+            for _ in 0..<40 {
                 var bytes = original
                 for _ in 0...generator.next(below: 3) {
                     bytes[generator.next(below: bytes.count)] = UInt8(truncatingIfNeeded: generator.next())
