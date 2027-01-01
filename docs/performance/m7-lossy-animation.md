@@ -20,7 +20,9 @@ At the `balanced` effort. Size is relative to `img2webp`, as a geometric mean, a
 | 2 with faint changes | 282.9%, +1.3, +0.7 | 205.2%, +0.8, +0.8 | 121.3%, +0.5, +0.7 |
 | The other 14 | 97.4%, +0.6, +0.7 | 98.9%, +0.4, +0.8 | 104.5%, +0.1, +0.8 |
 
-The average over all animations depends on how many noisy ones there are, so the last row says more about typical content. The two encoders disagree in two cases:
+The average over all animations depends on how many noisy ones there are, so the last row says more about typical content. Even there, the two distant icons alone make the difference: without them, the files are as large as those of `img2webp` at quality 50, 1.4% larger at quality 75 and 6.6% larger at quality 95. All of this compares files at the same quality number, not at the same measured quality.
+
+The two encoders disagree in two cases:
 
 - **Noise.** Both leave out weak noise. libwebp stores the whole frame as soon as single pixels change too much, while this package looks at the average of a cell. The noise then stands still, which at quality 95 is less similar to a noisy original.
 - **Faint changes.** libwebp never shows the faint highlight at quality 50 and 75, and skips more steps of the slow brightening. This package stores both, in files that are up to four times as large.

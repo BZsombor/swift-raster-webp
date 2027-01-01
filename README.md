@@ -186,7 +186,7 @@ Animations of ten lossless frames, compared with libwebp 1.6.0's `WebPAnimEncode
 
 These are not recordings, and real animations can give other results. [The measurements](docs/performance/m7-animation-encoder.md) list every animation.
 
-Lossy animations, compared with `img2webp -lossy` at quality 75 in 21 kinds of changes, are 1% smaller on average in 14 of them and 52% smaller in the five with camera noise. The two with faint changes are twice as large, because this package keeps changes that libwebp leaves out. On average, the frames are slightly closer to the originals. [The measurements](docs/performance/m7-lossy-animation.md) show where this is not so.
+Lossy animations, compared with `img2webp -lossy` at quality 75 in 21 kinds of changes, are 52% smaller on average in the five with camera noise. In 14 others they are 1% smaller, but only because of one animation with two distant icons: without it, they are 1% larger. The two with faint changes are twice as large, because this package keeps changes that libwebp leaves out. On average, the frames are slightly closer to the originals. [The measurements](docs/performance/m7-lossy-animation.md) show where this is not so.
 
 ## Roadmap
 
