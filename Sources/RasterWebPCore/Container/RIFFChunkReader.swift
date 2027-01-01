@@ -41,10 +41,11 @@ struct RIFFChunkReader {
     private static var chunkHeaderSize: Int { 8 }
     private static var fileHeaderSize: Int { 12 }
 
-    private let end: Int
+    /// The end of the range, which is past the last byte of a file that is still arriving.
+    let end: Int
     private var offset: Int
 
-    /// Creates a reader for the top-level chunks of a complete WebP file.
+    /// Creates a reader for the top-level chunks of a WebP file, whose end may be missing.
     init(file bytes: Span<UInt8>) throws(WebPError) {
         guard Self.hasPrefix(.riff, at: 0, in: bytes), Self.hasPrefix(.webp, at: 8, in: bytes) else {
             throw WebPError(.notWebP)
@@ -58,9 +59,9 @@ struct RIFFChunkReader {
             throw WebPError(.invalidRIFFSize)
         }
 
-        // Compare in 64 bits because `Int` is 32 bits wide on some supported platforms.
+        // `Int` is 32 bits wide on some supported platforms, where such a file cannot be complete.
         let fileEnd = UInt64(riffSize) + UInt64(Self.chunkHeaderSize)
-        guard fileEnd <= UInt64(bytes.count) else {
+        guard fileEnd < UInt64(Int.max) else {
             throw WebPError(.truncated)
         }
 
@@ -74,6 +75,8 @@ struct RIFFChunkReader {
     }
 
     /// Returns the next chunk, or `nil` at the end of the range.
+    ///
+    /// The header of the chunk must be in `bytes`, but its payload may extend past them.
     mutating func next(in bytes: Span<UInt8>) throws(WebPError) -> RIFFChunk? {
         guard offset < end else {
             return nil
@@ -81,6 +84,7 @@ struct RIFFChunkReader {
         guard end - offset >= Self.chunkHeaderSize else {
             throw WebPError(.incompleteChunkHeader)
         }
+        try bytes.requireCount(offset + Self.chunkHeaderSize)
 
         let fourCC = FourCC(rawValue: bytes.littleEndianUInt32(at: offset))
         let size = bytes.littleEndianUInt32(at: offset + 4)

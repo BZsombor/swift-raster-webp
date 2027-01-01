@@ -19,7 +19,7 @@ struct MemoryBudget {
 }
 
 /// The size of an entropy-coded image, and what its prefix codes depend on.
-private struct EntropyImageLayout {
+struct EntropyImageLayout {
     var width: Int
     var height: Int
     var colorCacheBits: Int
@@ -40,10 +40,10 @@ struct LosslessDecoder {
     private static var literalAlphabetSize: Int { 256 }
     private static var distanceAlphabetSize: Int { 40 }
     private static var greenAlphabetBaseSize: Int { 256 + 24 }
-    private static var maximumColorCacheBits: Int { 11 }
+    static var maximumColorCacheBits: Int { 11 }
     private static var maximumAlphabetSize: Int { greenAlphabetBaseSize + 1 << maximumColorCacheBits }
 
-    private var reader: BitReader
+    var reader: BitReader
     private var budget: MemoryBudget
     private var builder = PrefixCodeBuilder()
     private var prefixTable = PrefixTable()
@@ -67,15 +67,17 @@ struct LosslessDecoder {
         do throws(WebPError) {
             try decoder.decodeImage(input: input, width: width, height: height, pixels: &pixels)
         } catch {
-            // Zero bits past the end of the data can look like an invalid stream.
-            if decoder.reader.isTruncated, error.kind == .malformedBitstream {
-                throw WebPError(.truncated)
-            }
-            throw error
+            throw decoder.explained(error)
         }
     }
 
-    private init(reader: BitReader, budget: MemoryBudget) {
+    /// Returns the reason for an error, because zero bits past the end of the data can look like
+    /// an invalid stream.
+    func explained(_ error: WebPError) -> WebPError {
+        reader.isTruncated && error.kind == .malformedBitstream ? WebPError(.truncated) : error
+    }
+
+    init(reader: BitReader, budget: MemoryBudget) {
         self.reader = reader
         self.budget = budget
     }
@@ -94,7 +96,7 @@ struct LosslessDecoder {
     }
 
     /// Reads everything that precedes the pixels of the main image.
-    private mutating func readMainImageLayout(
+    mutating func readMainImageLayout(
         input: Span<UInt8>,
         width: Int,
         height: Int
@@ -234,7 +236,7 @@ struct LosslessDecoder {
 
     /// Decodes the rest of an image, or its next row, with the prefix codes that were read most
     /// recently.
-    private mutating func decodePixels(
+    mutating func decodePixels(
         input: Span<UInt8>,
         pixels: inout MutableSpan<UInt32>,
         layout: EntropyImageLayout,

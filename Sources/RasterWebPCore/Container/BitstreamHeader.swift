@@ -31,6 +31,7 @@ struct BitstreamHeader {
         }
 
         let start = payload.lowerBound
+        try bytes.requireCount(start + 10)
         let frameTag = bytes.littleEndianUInt24(at: start)
 
         guard frameTag & 1 == 0 else {
@@ -70,6 +71,7 @@ struct BitstreamHeader {
         }
 
         let start = payload.lowerBound
+        try bytes.requireCount(start + 5)
         guard bytes[start] == 0x2F else {
             throw WebPError(.vp8lMissingSignature)
         }

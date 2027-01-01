@@ -11,13 +11,14 @@ package struct AnimationFrame {
     /// The payload of the `ALPH` chunk of a lossy frame, if there is one.
     package let alphaPayload: Range<Int>?
 
-    /// Reads an `ANMF` chunk, described in RFC 9649, section 2.7.1.1.
+    /// Reads an `ANMF` chunk, described in RFC 9649, section 2.7.1.1. The chunk must be complete.
     init(chunk: RIFFChunk, canvasWidth: Int, canvasHeight: Int, bytes: Span<UInt8>) throws(WebPError) {
         guard chunk.payload.count >= Self.headerSize else {
             throw WebPError(.anmfTooShort)
         }
 
         let start = chunk.payload.lowerBound
+        try bytes.requireCount(chunk.payload.upperBound)
         let x = Int(bytes.littleEndianUInt24(at: start)) * 2
         let y = Int(bytes.littleEndianUInt24(at: start + 3)) * 2
         let width = Int(bytes.littleEndianUInt24(at: start + 6)) + 1

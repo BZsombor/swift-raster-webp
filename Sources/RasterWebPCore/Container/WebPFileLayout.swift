@@ -37,33 +37,4 @@ package struct WebPFileLayout {
         self.frames = frames
         self.animationPixelCount = animationPixelCount ?? area(info.width, info.height)
     }
-
-    /// Locates the contents of a complete WebP file.
-    package init(parsing bytes: Span<UInt8>) throws(WebPError) {
-        var chunks = try RIFFChunkReader(file: bytes)
-
-        guard let first = try chunks.next(in: bytes) else {
-            throw WebPError(.noChunks)
-        }
-
-        switch first.fourCC {
-        case .vp8, .vp8l:
-            let header = try BitstreamHeader(chunk: first, bytes: bytes)
-            let info = WebPImageInfo(
-                width: header.width,
-                height: header.height,
-                compression: header.compression,
-                hasAlpha: header.hasAlpha,
-                animation: nil,
-                hasICCProfile: false,
-                hasEXIF: false,
-                hasXMP: false
-            )
-            self.init(info: info, imagePayload: first.payload)
-        case .vp8x:
-            self = try WebPImageInfo.parseExtendedFile(first: first, chunks: &chunks, bytes: bytes)
-        default:
-            throw WebPError(.unexpectedFirstChunk)
-        }
-    }
 }

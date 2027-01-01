@@ -129,9 +129,9 @@ public struct WebPAnimationDecoder: Sendable {
         guard let timing = try advance(returnsImage: true) else {
             return nil
         }
-        let image = try unsafe WebPDecoder.makeImage(width: info.width, height: info.height, options: options) {
+        let image = unsafe WebPDecoder.makeImage(width: info.width, height: info.height, options: options) {
             storage in
-            unsafe copyCanvas(to: storage)
+            unsafe WebPDecoder.copyPixels(canvas, count: canvas.count, to: storage)
             unsafe WebPDecoder.convertInPlace(storage, width: info.width, height: info.height, options: options)
         }
         return WebPAnimationFrame(
@@ -183,7 +183,7 @@ public struct WebPAnimationDecoder: Sendable {
         }
         if WebPDecoder.acceptsWorkingPixels(&output, bytesPerRow: bytesPerRow, width: info.width, options: options) {
             unsafe withRawStorage(of: &output) { storage in
-                unsafe copyCanvas(to: storage)
+                unsafe WebPDecoder.copyPixels(canvas, count: canvas.count, to: storage)
                 unsafe WebPDecoder.convertInPlace(storage, width: info.width, height: info.height, options: options)
             }
         } else {
@@ -276,18 +276,5 @@ public struct WebPAnimationDecoder: Sendable {
             failure = error
             throw error
         }
-    }
-
-    /// Copies the canvas to the start of `storage`, which holds at least four bytes per pixel.
-    private func copyCanvas(to storage: UnsafeMutableRawBufferPointer) {
-        let copy: (UnsafeRawBufferPointer) -> Void = { pixels in
-            unsafe storage.copyMemory(from: pixels)
-        }
-        // Swift 6.3 requires this marker here, while Swift 6.4 reports it as unnecessary.
-        #if compiler(>=6.4)
-            canvas.withUnsafeBytes(copy)
-        #else
-            unsafe canvas.withUnsafeBytes(copy)
-        #endif
     }
 }
