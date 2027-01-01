@@ -30,8 +30,9 @@ let image = try WebPDecoder.decode(bytes, options: WebPDecodingOptions(limits: l
 Consider these points when choosing them:
 
 - An image needs four bytes per pixel, so the memory limit should be at least four times the pixel limit, with a few megabytes to spare. An animation needs up to three times as much: its canvas, the returned image and a buffer for a frame.
+- ``WebPIncrementalDecoder`` needs up to three times as much too, and its limits apply to the whole image, not to each part of the file.
 - The limits apply to one call. A server that decodes several files at the same time needs memory for all of them.
-- The decoder cannot limit the size of the file, because it receives the whole file. Limit uploads before reading them into memory.
+- The decoder cannot limit the size of the file, because it receives the bytes from the application. Limit uploads before reading them into memory.
 - There is no time limit. The pixel limits bound the work, so measure how long the largest accepted image takes on your hardware.
 
 ## Reject files early
@@ -69,7 +70,7 @@ do {
 
 Use the description and not `localizedDescription`, which returns only a generic text, because the package does not import Foundation.
 
-A decoding call that fails returns no pixels. When it writes into your own memory, that memory can contain a part of the image.
+A decoding call that fails returns no pixels. ``WebPIncrementalDecoder`` keeps the rows that it decoded before the error. When it writes into your own memory, that memory can contain a part of the image.
 
 ## Treat metadata as untrusted
 

@@ -4,6 +4,11 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `WebPIncrementalDecoder`, which decodes the rows of an image while its file is still arriving. The finished image is the same as that of `WebPDecoder`, and a file that arrives in many parts takes little more time. For an animation, it returns the first frame.
+- A guide for decoding files while they arrive.
+
 ## [1.0.0-rc.1] - 2026-12-31
 
 The API changed in six places. Code written for 0.5 must be adapted once; the compiler reports each place, and the entries under Changed give the replacements.

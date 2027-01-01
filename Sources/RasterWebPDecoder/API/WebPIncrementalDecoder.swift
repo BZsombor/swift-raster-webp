@@ -42,8 +42,14 @@ public struct WebPIncrementalDecoder: Sendable {
 
     /// The decoded rows as ARGB pixels. Pixels below them may have any value.
     private var pixels: [UInt32] = []
-    private var losslessDecoder: LosslessRowDecoder?
-    private var lossyDecoder: (decoder: LossyDecoder, converter: YUVRowConverter)?
+    private var rowDecoder: RowDecoder?
+
+    /// The decoder of the image data. It is indirect because both cases are large, and copying
+    /// them as a part of this type would take much code.
+    private indirect enum RowDecoder {
+        case lossless(LosslessRowDecoder)
+        case lossy(LossyDecoder, YUVRowConverter)
+    }
 
     /// Creates a decoder for one file.
     ///
@@ -119,7 +125,7 @@ public struct WebPIncrementalDecoder: Sendable {
         let info = layout.info
         var budget = MemoryBudget(limit: options.limits.maximumMemoryByteCount)
         // The decoder's pixels and the image that `image()` returns.
-        try budget.reserve(count: 2 * info.width * info.height, elementSize: MemoryLayout<UInt32>.stride)
+        try budget.reserve(count: info.width * info.height, elementSize: 2 * MemoryLayout<UInt32>.stride)
 
         // Moving the pixels into a local avoids overlapping accesses to `self` in the closures.
         var pixels: [UInt32] = []
@@ -166,24 +172,33 @@ public struct WebPIncrementalDecoder: Sendable {
         budget: MemoryBudget,
         into pixels: inout [UInt32]
     ) throws(WebPError) {
-        if losslessDecoder == nil {
-            losslessDecoder = try LosslessRowDecoder(
+        var decoder: LosslessRowDecoder
+        if case .lossless(let started) = rowDecoder {
+            decoder = started
+        } else {
+            decoder = try LosslessRowDecoder(
                 bitstream: image.bitstream,
                 width: image.width,
                 height: image.height,
                 budget: budget
             )
         }
-        guard try losslessDecoder?.readPrefixCodes(bytes) == true else {
+        // Without this, the decoder's arrays would be copied when they change.
+        rowDecoder = nil
+        defer {
+            rowDecoder = .lossless(decoder)
+            decodedRowCount = decoder.finishedRowCount
+        }
+
+        guard try decoder.readPrefixCodes(bytes) else {
             return
         }
         if pixels.isEmpty {
             pixels = [UInt32](repeating: 0, count: image.width * image.height)
         }
         try pixels.withMutableElementSpan { (pixels) throws(WebPError) in
-            try losslessDecoder?.decodeRows(bytes, into: &pixels)
+            try decoder.decodeRows(bytes, into: &pixels)
         }
-        decodedRowCount = losslessDecoder?.finishedRowCount ?? 0
     }
 
     private mutating func decodeLossy(
@@ -192,23 +207,24 @@ public struct WebPIncrementalDecoder: Sendable {
         budget: MemoryBudget,
         into pixels: inout [UInt32]
     ) throws(WebPError) {
-        if lossyDecoder == nil {
+        var decoder: LossyDecoder
+        var converter: YUVRowConverter
+        if case .lossy(let started, let startedConverter) = rowDecoder {
+            (decoder, converter) = (started, startedConverter)
+        } else {
             guard bytes.count >= LossyDecoder.requiredEnd(input: bytes, payload: image.bitstream) else {
                 return
             }
             var budget = budget
             pixels = [UInt32](repeating: 0, count: image.width * image.height)
-            lossyDecoder = try pixels.withMutableElementSpan { (pixels) throws(WebPError) in
+            (decoder, converter) = try pixels.withMutableElementSpan { (pixels) throws(WebPError) in
                 try WebPDecoder.beginLossyImage(bytes, image, budget: &budget, into: &pixels)
             }
         }
-        guard var (decoder, converter) = lossyDecoder else {
-            return
-        }
-        // Without this, both would be copied when they change.
-        lossyDecoder = nil
+        // Without this, the arrays of both would be copied when they change.
+        rowDecoder = nil
         defer {
-            lossyDecoder = (decoder, converter)
+            rowDecoder = .lossy(decoder, converter)
             decodedRowCount = converter.finishedRowCount
         }
 

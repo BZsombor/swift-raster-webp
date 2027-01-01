@@ -14,6 +14,7 @@ For still images and animations, this package decodes to the same pixels as libw
 | `WebPDecodeRGBA`, `WebPDecodeBGRA`, `WebPDecodeRGB`, `WebPDecodeBGR` | ``WebPDecoder/decode(_:options:)-([UInt8],_)`` with a `pixelFormat` |
 | `WebPDecodeRGBAInto` and its variants | ``WebPDecoder/decode(_:into:bytesPerRow:options:)`` |
 | `WebPDecode` with `MODE_rgbA` or `MODE_bgrA` | The `premultiplied` alpha mode in ``WebPDecodingOptions`` |
+| `WebPIDecoder` with `WebPIUpdate` | ``WebPIncrementalDecoder`` |
 | `WebPAnimDecoder` | ``WebPAnimationDecoder`` |
 | `WebPDemuxGetFrame` | ``WebPAnimationDecoder/frames`` |
 | `WebPDemuxGetChunk` for `ICCP`, `EXIF` and `XMP ` | `WebPMetadata(parsing:)` |
@@ -28,6 +29,7 @@ let image = try WebPDecoder.decode(bytes, options: options)
 Watch for these differences:
 
 - **Complete files.** `WebPGetInfo` needs only the first bytes of a file, while `WebPImageInfo` reads the complete file and reports a part of it as truncated.
+- **Arriving files.** ``WebPIncrementalDecoder/update(_:)-([UInt8])`` takes the whole file so far, like `WebPIUpdate`. There is no counterpart of `WebPIAppend`, which keeps a copy of the file.
 - **Animated files.** `WebPDecode` reports an animated file as unsupported, while ``WebPDecoder`` returns its first frame. Check `WebPImageInfo.isAnimated` where that matters.
 - **Times of frames.** `WebPAnimDecoderGetNext` returns the time at which a frame ends. ``WebPAnimationFrame/timestamp`` is the time at which it starts, and ``WebPAnimationFrame/duration`` says how long it is shown.
 - **Premultiplied animations.** libwebp blends premultiplied values in its premultiplied modes. This package always blends straight values and converts the result, which can differ in the last bit.
@@ -64,7 +66,6 @@ let image = try WebPDecoder.decodeCGImage(bytes)
 This package has no counterpart for these features of libwebp:
 
 - lossy and near-lossless encoding, and encoding animations;
-- decoding a file while it arrives;
 - scaling or cropping while decoding;
 - decoding to YUV, or to pixels of 16 bits;
 - decoding with several threads.

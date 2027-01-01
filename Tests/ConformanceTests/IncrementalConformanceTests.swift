@@ -19,29 +19,32 @@
     struct IncrementalConformanceTests {
         /// Every corpus file arrives in steps of random sizes, and the rows must match those of
         /// decoding it at once, which the other tests compare with libwebp.
-        @Test(.enabled(if: !corpusFiles.isEmpty, "Run Scripts/fetch-corpus.sh first"))
-        func stepsMatchDecodingAtOnce() throws {
-            #expect(corpusFiles.count == 131)
-            var generator = SeededGenerator(state: 0x57E9)
-            for file in corpusFiles {
-                let name = file.lastPathComponent
-                let bytes = try [UInt8](Data(contentsOf: file))
-                let complete = try WebPDecoder.decode(bytes)
-                var decoder = WebPIncrementalDecoder()
-                var end = 0
-                while end < bytes.count {
-                    // Larger files would make the test slow in a debug build.
-                    let largestStep = bytes.count > 1_000_000 ? bytes.count / 2 : 1 + bytes.count / 6
-                    end += Int.random(in: 1...largestStep, using: &generator)
-                    try decoder.update(Array(bytes.prefix(end)))
-                    guard let image = decoder.image() else {
-                        continue
-                    }
-                    let finished = decoder.decodedRowCount * complete.bytesPerRow
-                    #expect(image.pixels[..<finished] == complete.pixels[..<finished], "\(name) at \(end)")
+        ///
+        /// Each file is its own test case, so that they run at the same time.
+        @Test(.enabled(if: !corpusFiles.isEmpty, "Run Scripts/fetch-corpus.sh first"), arguments: corpusFiles)
+        func stepsMatchDecodingAtOnce(file: URL) throws {
+            let bytes = try [UInt8](Data(contentsOf: file))
+            var generator = SeededGenerator(state: UInt64(bytes.count))
+            let complete = try WebPDecoder.decode(bytes)
+            var decoder = WebPIncrementalDecoder()
+            // Many steps would make the test slow for the largest files in a debug build.
+            let largestStep = bytes.count > 1_000_000 ? bytes.count / 2 : 1 + bytes.count / 6
+            var end = 0
+            while end < bytes.count {
+                end += Int.random(in: 1...largestStep, using: &generator)
+                try decoder.update(Array(bytes.prefix(end)))
+                guard let image = decoder.image() else {
+                    continue
                 }
-                #expect(decoder.image() == complete, "\(name)")
+                let finished = decoder.decodedRowCount * complete.bytesPerRow
+                #expect(image.pixels[..<finished] == complete.pixels[..<finished], "at \(end)")
             }
+            #expect(decoder.image() == complete)
+        }
+
+        @Test(.enabled(if: !corpusFiles.isEmpty, "Run Scripts/fetch-corpus.sh first"))
+        func corpusIsComplete() {
+            #expect(corpusFiles.count == 131)
         }
     }
 
