@@ -18,6 +18,22 @@ struct MemoryBudget {
     }
 }
 
+/// The size of an entropy-coded image, and what its prefix codes depend on.
+private struct EntropyImageLayout {
+    var width: Int
+    var height: Int
+    var colorCacheBits: Int
+
+    /// The entropy image, which is empty when one prefix code group covers the image.
+    var metaImage: [UInt32] = []
+    var metaBits = 0
+    var metaWidth = 0
+
+    var colorCacheSize: Int {
+        colorCacheBits > 0 ? 1 << colorCacheBits : 0
+    }
+}
+
 /// Decodes a VP8L bitstream, as described in RFC 9649, section 3.
 struct LosslessDecoder {
     private static var codeLengthCodeCount: Int { 19 }
@@ -70,6 +86,19 @@ struct LosslessDecoder {
         height: Int,
         pixels: inout MutableSpan<UInt32>
     ) throws(WebPError) {
+        let (layout, transforms) = try readMainImageLayout(input: input, width: width, height: height)
+        try decodeEntropyImage(input: input, pixels: &pixels, layout: layout)
+        for transform in transforms.reversed() {
+            transform.apply(to: &pixels, height: height)
+        }
+    }
+
+    /// Reads everything that precedes the pixels of the main image.
+    private mutating func readMainImageLayout(
+        input: Span<UInt8>,
+        width: Int,
+        height: Int
+    ) throws(WebPError) -> (EntropyImageLayout, [InverseTransform]) {
         var transforms: [InverseTransform] = []
         var transformedWidth = width
         var seenTransforms: UInt32 = 0
@@ -85,28 +114,25 @@ struct LosslessDecoder {
         }
 
         let colorCacheBits = try readColorCacheBits(input)
-
-        var metaBits = 0
-        var metaWidth = 0
-        var metaImage: [UInt32] = []
+        var layout = EntropyImageLayout(width: transformedWidth, height: height, colorCacheBits: colorCacheBits)
         var groupCount = 1
         var usedGroups: [Bool] = []
 
         if reader.read(1, input) == 1 {
-            metaBits = Int(reader.read(3, input)) + 2
-            metaWidth = Self.subsampled(transformedWidth, bits: metaBits)
-            let metaHeight = Self.subsampled(height, bits: metaBits)
-            metaImage = try decodeSubimage(width: metaWidth, height: metaHeight, input: input)
+            layout.metaBits = Int(reader.read(3, input)) + 2
+            layout.metaWidth = Self.subsampled(transformedWidth, bits: layout.metaBits)
+            let metaHeight = Self.subsampled(height, bits: layout.metaBits)
+            layout.metaImage = try decodeSubimage(width: layout.metaWidth, height: metaHeight, input: input)
 
             var largestGroup = 0
-            for pixel in metaImage {
+            for pixel in layout.metaImage {
                 largestGroup = max(largestGroup, Int((pixel >> 8) & 0xFFFF))
             }
             groupCount = largestGroup + 1
 
             try budget.reserve(count: groupCount, elementSize: 1)
             usedGroups = [Bool](repeating: false, count: groupCount)
-            for pixel in metaImage {
+            for pixel in layout.metaImage {
                 usedGroups[Int((pixel >> 8) & 0xFFFF)] = true
             }
         }
@@ -117,20 +143,7 @@ struct LosslessDecoder {
             colorCacheBits: colorCacheBits,
             input: input
         )
-        try decodeEntropyImage(
-            input: input,
-            pixels: &pixels,
-            width: transformedWidth,
-            height: height,
-            metaImage: metaImage,
-            metaBits: metaBits,
-            metaWidth: metaWidth,
-            colorCacheBits: colorCacheBits
-        )
-
-        for transform in transforms.reversed() {
-            transform.apply(to: &pixels, height: height)
-        }
+        return (layout, transforms)
     }
 
     /// Reads the data of a transform and updates the width of the transformed image.
@@ -194,52 +207,63 @@ struct LosslessDecoder {
             try decodeEntropyImage(
                 input: input,
                 pixels: &pixels,
-                width: width,
-                height: height,
-                metaImage: [],
-                metaBits: 0,
-                metaWidth: 0,
-                colorCacheBits: colorCacheBits
+                layout: EntropyImageLayout(width: width, height: height, colorCacheBits: colorCacheBits)
             )
         }
         return image
     }
 
-    /// Decodes pixels with the prefix codes that were read most recently.
+    /// Decodes a whole image with the prefix codes that were read most recently.
     private mutating func decodeEntropyImage(
         input: Span<UInt8>,
         pixels: inout MutableSpan<UInt32>,
-        width: Int,
-        height: Int,
-        metaImage: [UInt32],
-        metaBits: Int,
-        metaWidth: Int,
-        colorCacheBits: Int
+        layout: EntropyImageLayout
     ) throws(WebPError) {
-        let colorCacheSize = colorCacheBits > 0 ? 1 << colorCacheBits : 0
-        try budget.reserve(count: colorCacheSize, elementSize: MemoryLayout<UInt32>.stride)
-        var colorCacheStorage = [UInt32](repeating: 0, count: colorCacheSize)
+        try budget.reserve(count: layout.colorCacheSize, elementSize: MemoryLayout<UInt32>.stride)
+        var colorCache = [UInt32](repeating: 0, count: layout.colorCacheSize)
+        var progress = EntropyImage.Progress()
+        try decodePixels(
+            input: input,
+            pixels: &pixels,
+            layout: layout,
+            colorCache: &colorCache,
+            progress: &progress,
+            stopsAfterRow: false
+        )
+    }
 
+    /// Decodes the rest of an image, or its next row, with the prefix codes that were read most
+    /// recently.
+    private mutating func decodePixels(
+        input: Span<UInt8>,
+        pixels: inout MutableSpan<UInt32>,
+        layout: EntropyImageLayout,
+        colorCache: inout [UInt32],
+        progress: inout EntropyImage.Progress,
+        stopsAfterRow: Bool
+    ) throws(WebPError) {
         var localReader = reader
         defer { reader = localReader }
 
         try prefixTable.entries.withElementSpan { (table) throws(WebPError) in
             try groups.withElementSpan { (groups) throws(WebPError) in
-                try metaImage.withElementSpan { (metaImage) throws(WebPError) in
-                    try colorCacheStorage.withMutableElementSpan { (colorCache) throws(WebPError) in
+                try layout.metaImage.withElementSpan { (metaImage) throws(WebPError) in
+                    try colorCache.withMutableElementSpan { (colorCache) throws(WebPError) in
                         try EntropyImage.decode(
                             input: input,
                             reader: &localReader,
                             pixels: &pixels,
-                            width: width,
-                            height: height,
+                            width: layout.width,
+                            height: layout.height,
                             prefixTable: table,
                             groups: groups,
                             metaImage: metaImage,
-                            metaBits: metaBits,
-                            metaWidth: metaWidth,
+                            metaBits: layout.metaBits,
+                            metaWidth: layout.metaWidth,
                             colorCache: &colorCache,
-                            colorCacheBits: colorCacheBits
+                            colorCacheBits: layout.colorCacheBits,
+                            progress: &progress,
+                            stopsAfterRow: stopsAfterRow
                         )
                     }
                 }

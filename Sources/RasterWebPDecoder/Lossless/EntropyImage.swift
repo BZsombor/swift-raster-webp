@@ -6,13 +6,25 @@ enum EntropyImage {
     private static var lengthPrefixCount: Int { 24 }
     private static var colorCacheHashMultiplier: UInt32 { 0x1E35_A7BD }
 
-    /// Decodes `width * height` pixels in scan-line order.
+    /// How much of an image has been decoded.
+    struct Progress {
+        /// The index of the next pixel, and its column and row.
+        fileprivate(set) var position = 0
+        fileprivate(set) var column = 0
+        fileprivate(set) var row = 0
+        /// The number of pixels that the color cache contains or contained.
+        fileprivate var cachedPosition = 0
+    }
+
+    /// Decodes the pixels of an image in scan-line order, from `progress` to the end of the image.
     ///
     /// - Parameters:
     ///   - metaImage: The entropy image, which is empty when one prefix code group covers the image.
     ///   - metaBits: The base-2 logarithm of the entropy image's block size.
     ///   - colorCache: Zero-filled storage for `1 << colorCacheBits` colors, or empty storage
     ///     when `colorCacheBits` is zero.
+    ///   - stopsAfterRow: Whether to return when a row is complete. A backward reference may have
+    ///     continued into the rows below it.
     static func decode(
         input: Span<UInt8>,
         reader: inout BitReader,
@@ -25,7 +37,9 @@ enum EntropyImage {
         metaBits: Int,
         metaWidth: Int,
         colorCache: inout MutableSpan<UInt32>,
-        colorCacheBits: Int
+        colorCacheBits: Int,
+        progress: inout Progress,
+        stopsAfterRow: Bool
     ) throws(WebPError) {
         let pixelCount = width &* height
         let hasMetaImage = !metaImage.isEmpty
@@ -35,11 +49,14 @@ enum EntropyImage {
         // A local copy, so the loop does not check the global's initialization for every copy.
         let distanceOffsets = LosslessTables.distanceOffsets
 
-        var position = 0
-        var cachedPosition = 0
-        var column = 0
-        var row = 0
+        var position = progress.position
+        var cachedPosition = progress.cachedPosition
+        var column = progress.column
+        var row = progress.row
         var group = groups[0]
+        if column & blockMask != 0, hasMetaImage, position < pixelCount {
+            group = groups[metaGroupIndex(metaImage, column, row, metaBits, metaWidth)]
+        }
 
         while position < pixelCount {
             if column & blockMask == 0, hasMetaImage {
@@ -109,12 +126,16 @@ enum EntropyImage {
                 guard !reader.isTruncated else {
                     throw WebPError(.truncated)
                 }
+                if stopsAfterRow {
+                    break
+                }
             }
         }
 
         guard !reader.isTruncated else {
             throw WebPError(.truncated)
         }
+        progress = Progress(position: position, column: column, row: row, cachedPosition: cachedPosition)
     }
 
     /// Returns the prefix code group index for a pixel.

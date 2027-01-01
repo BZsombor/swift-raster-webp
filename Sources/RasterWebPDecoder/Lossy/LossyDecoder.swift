@@ -28,45 +28,69 @@ struct DecodedRows {
 /// The rows that the VP8 decoder keeps in memory.
 struct RowCaches {
     /// The macroblock row being decoded, preceded by the last rows of the previous one.
-    var luma: [UInt8]
-    var u: [UInt8]
-    var v: [UInt8]
+    var luma: [UInt8] = []
+    var u: [UInt8] = []
+    var v: [UInt8] = []
     /// The unfiltered bottom rows of the previous macroblock row, which predictions use.
-    var lumaAbove: [UInt8]
-    var uAbove: [UInt8]
-    var vAbove: [UInt8]
+    var lumaAbove: [UInt8] = []
+    var uAbove: [UInt8] = []
+    var vAbove: [UInt8] = []
+    /// The filter strength index of each macroblock, and whether its inner edges are filtered.
+    var filterInfo: [UInt8] = []
+}
+
+/// The fields of a macroblock header, RFC 6386, section 19.3.
+private struct MacroblockHeader {
+    let segment: Int
+    let skipsCoefficients: Bool
+    let lumaMode: LumaMode
+    let chromaMode: LumaMode
+}
+
+/// The state that reading the coefficients of a macroblock changes.
+private struct ResidualState {
+    let decoder: BoolDecoder
+    let above: UInt16
+    let left: UInt16
 }
 
 /// Decodes a VP8 key frame, as described in RFC 6386.
+///
+/// The frame may still be arriving: ``decodeRows(input:deliver:)`` stops at the first macroblock
+/// whose data is incomplete, and continues there when it is called with more input.
 struct LossyDecoder {
     private static var frameHeaderSize: Int { 10 }
     private static var coefficientCount: Int { 25 * 16 }
     private static var secondOrderBlock: Int { 24 * 16 }
 
-    /// Decodes the frame in the payload of a `VP8 ` chunk.
+    /// Returns the end of the part of a `VP8 ` payload that must arrive before decoding starts.
     ///
-    /// Rows go to `deliver` from top to bottom as soon as the loop filter no longer changes them,
-    /// so only a few macroblock rows are kept in memory. Rows below the image may be included,
-    /// because the frame is padded to whole macroblocks.
-    static func decode(
+    /// The part holds the first partition and the largest table of partition sizes.
+    static func requiredEnd(input: Span<UInt8>, payload: Range<Int>) -> Int {
+        let start = payload.lowerBound
+        let frameTag = Int(input[start]) | Int(input[start + 1]) << 8 | Int(input[start + 2]) << 16
+        return min(start + frameHeaderSize + frameTag >> 5 + 3 * 7, payload.upperBound)
+    }
+
+    /// Reads the frame header in the payload of a `VP8 ` chunk.
+    init(
         input: Span<UInt8>,
         payload: Range<Int>,
         width: Int,
         height: Int,
-        budget: inout MemoryBudget,
-        deliver: (Span<UInt8>, Span<UInt8>, Span<UInt8>, DecodedRows) -> Void
+        budget: inout MemoryBudget
     ) throws(WebPError) {
         let start = payload.lowerBound
         let frameTag = Int(input[start]) | Int(input[start + 1]) << 8 | Int(input[start + 2]) << 16
         let firstPartitionSize = frameTag >> 5
-        let firstPartitionStart = start + frameHeaderSize
+        let firstPartitionStart = start + Self.frameHeaderSize
         guard firstPartitionSize <= payload.upperBound - firstPartitionStart else {
             throw WebPError(.vp8InvalidPartitions)
         }
 
         var headerDecoder = BoolDecoder(range: firstPartitionStart..<(firstPartitionStart + firstPartitionSize))
         let header = FrameHeader(decoder: &headerDecoder, input: input)
-        let partitions = try tokenPartitions(
+        let partitions = try Self.tokenPartitions(
             count: header.partitionCount,
             start: firstPartitionStart + firstPartitionSize,
             end: payload.upperBound,
@@ -91,29 +115,24 @@ struct LossyDecoder {
             elementSize: 1
         )
 
-        var filterInfo = [UInt8](repeating: 0, count: macroblockColumns)
-
-        var decoder = LossyDecoder(
-            header: header,
-            headerDecoder: headerDecoder,
-            tokenDecoders: partitions.map { BoolDecoder(range: $0) },
-            macroblockColumns: macroblockColumns,
-            macroblockRows: macroblockRows,
-            extraRows: extraRows
-        )
-
-        var caches = RowCaches(
+        self.header = header
+        self.headerDecoder = headerDecoder
+        tokenDecoders = partitions.map { BoolDecoder(range: $0) }
+        partitionEnds = partitions.map(\.upperBound)
+        self.macroblockColumns = macroblockColumns
+        self.macroblockRows = macroblockRows
+        self.extraRows = extraRows
+        subblockModesAbove = [UInt8](repeating: 0, count: macroblockColumns * 4)
+        nonZeroAbove = [UInt16](repeating: 0, count: macroblockColumns)
+        caches = RowCaches(
             luma: [UInt8](repeating: 0, count: lumaCount),
             u: [UInt8](repeating: 0, count: chromaCount),
             v: [UInt8](repeating: 0, count: chromaCount),
             lumaAbove: [UInt8](repeating: 0, count: lumaStride),
             uAbove: [UInt8](repeating: 0, count: chromaStride),
-            vAbove: [UInt8](repeating: 0, count: chromaStride)
+            vAbove: [UInt8](repeating: 0, count: chromaStride),
+            filterInfo: [UInt8](repeating: 0, count: macroblockColumns)
         )
-
-        try filterInfo.withMutableElementSpan { (filterInfo) throws(WebPError) in
-            try decoder.decodeMacroblocks(input: input, caches: &caches, filterInfo: &filterInfo, deliver: deliver)
-        }
     }
 
     /// Decodes the frame into whole planes, which the tests compare with libwebp.
@@ -136,7 +155,8 @@ struct LossyDecoder {
             width: width,
             height: height
         )
-        try decode(input: input, payload: payload, width: width, height: height, budget: &budget) { luma, u, v, rows in
+        var decoder = try LossyDecoder(input: input, payload: payload, width: width, height: height, budget: &budget)
+        try decoder.decodeRows(input: input) { luma, u, v, rows in
             for line in 0..<rows.rowCount {
                 for x in 0..<lumaStride {
                     planes.y[(rows.firstRow + line) * lumaStride + x] = luma[rows.lumaStart + line * lumaStride + x]
@@ -184,6 +204,9 @@ struct LossyDecoder {
     private let header: FrameHeader
     private var headerDecoder: BoolDecoder
     private var tokenDecoders: [BoolDecoder]
+    private let partitionEnds: [Int]
+    /// The size of the input in the previous call, and zero before the first one.
+    private var arrivedByteCount = 0
     private let macroblockColumns: Int
     private let macroblockRows: Int
     private let extraRows: Int
@@ -197,33 +220,41 @@ struct LossyDecoder {
     private var nonZeroLeft: UInt16 = 0
 
     private var subblockModes = [UInt8](repeating: 0, count: 16)
+    private var caches: RowCaches
 
-    private init(
-        header: FrameHeader,
-        headerDecoder: BoolDecoder,
-        tokenDecoders: [BoolDecoder],
-        macroblockColumns: Int,
-        macroblockRows: Int,
-        extraRows: Int
-    ) {
-        self.extraRows = extraRows
-        self.header = header
-        self.headerDecoder = headerDecoder
-        self.tokenDecoders = tokenDecoders
-        self.macroblockColumns = macroblockColumns
-        self.macroblockRows = macroblockRows
-        subblockModesAbove = [UInt8](repeating: 0, count: macroblockColumns * 4)
-        nonZeroAbove = [UInt16](repeating: 0, count: macroblockColumns)
-    }
+    // The macroblock to continue with, and its header if only its coefficients are missing.
+    private var nextRow = 0
+    private var nextColumn = 0
+    private var pendingHeader: MacroblockHeader?
 
     // MARK: - Macroblocks
 
-    private mutating func decodeMacroblocks(
+    /// Decodes the rest of the frame, or the part of it that has arrived.
+    ///
+    /// Rows go to `deliver` from top to bottom as soon as the loop filter no longer changes them,
+    /// so only a few macroblock rows are kept in memory. Rows below the image may be included,
+    /// because the frame is padded to whole macroblocks.
+    ///
+    /// - Parameter input: The file, or at least its part up to ``requiredEnd(input:payload:)``.
+    ///   A later call must not pass fewer bytes.
+    mutating func decodeRows(
         input: Span<UInt8>,
-        caches: inout RowCaches,
-        filterInfo: inout MutableSpan<UInt8>,
         deliver: (Span<UInt8>, Span<UInt8>, Span<UInt8>, DecodedRows) -> Void
     ) throws(WebPError) {
+        // Partitions that were incomplete in the previous call may have grown since.
+        for index in tokenDecoders.indices where partitionEnds[index] > arrivedByteCount {
+            tokenDecoders[index].extend(to: min(partitionEnds[index], input.count))
+        }
+        arrivedByteCount = input.count
+
+        // Moving the caches into a local lets the closures below use them without overlapping
+        // accesses to `self`.
+        var caches = RowCaches()
+        swap(&caches, &self.caches)
+        defer {
+            swap(&caches, &self.caches)
+        }
+
         // Working storage that is reused for every macroblock.
         var coefficientStorage = [Int16](repeating: 0, count: Self.coefficientCount)
         var lumaWorkStorage = [UInt8](repeating: 0, count: VP8Prediction.lumaStride * 17)
@@ -231,37 +262,41 @@ struct LossyDecoder {
         var scratchStorage = [Int32](repeating: 0, count: 16)
         let probabilityStorage = Self.probabilitiesByPosition(header.coefficientProbabilities)
 
-        try caches.luma.withMutableElementSpan { (luma) throws(WebPError) in
-            try caches.u.withMutableElementSpan { (u) throws(WebPError) in
-                try caches.v.withMutableElementSpan { (v) throws(WebPError) in
-                    try caches.lumaAbove.withMutableElementSpan { (lumaAbove) throws(WebPError) in
-                        try caches.uAbove.withMutableElementSpan { (uAbove) throws(WebPError) in
-                            try caches.vAbove.withMutableElementSpan { (vAbove) throws(WebPError) in
-                                try coefficientStorage.withMutableElementSpan { (coefficients) throws(WebPError) in
-                                    try lumaWorkStorage.withMutableElementSpan { (lumaWork) throws(WebPError) in
-                                        try chromaWorkStorage.withMutableElementSpan { (chromaWork) throws(WebPError) in
-                                            try scratchStorage.withMutableElementSpan { (scratch) throws(WebPError) in
-                                                try probabilityStorage.withElementSpan {
-                                                    (probabilities) throws(WebPError) in
-                                                    try VP8Constants.zigzag.withElementSpan {
-                                                        (zigzag) throws(WebPError) in
-                                                        try decodeRows(
-                                                            input: input,
-                                                            luma: &luma,
-                                                            u: &u,
-                                                            v: &v,
-                                                            lumaAbove: &lumaAbove,
-                                                            uAbove: &uAbove,
-                                                            vAbove: &vAbove,
-                                                            filterInfo: &filterInfo,
-                                                            coefficients: &coefficients,
-                                                            lumaWork: &lumaWork,
-                                                            chromaWork: &chromaWork,
-                                                            scratch: &scratch,
-                                                            probabilities: probabilities,
-                                                            zigzag: zigzag,
-                                                            deliver: deliver
-                                                        )
+        try caches.filterInfo.withMutableElementSpan { (filterInfo) throws(WebPError) in
+            try caches.luma.withMutableElementSpan { (luma) throws(WebPError) in
+                try caches.u.withMutableElementSpan { (u) throws(WebPError) in
+                    try caches.v.withMutableElementSpan { (v) throws(WebPError) in
+                        try caches.lumaAbove.withMutableElementSpan { (lumaAbove) throws(WebPError) in
+                            try caches.uAbove.withMutableElementSpan { (uAbove) throws(WebPError) in
+                                try caches.vAbove.withMutableElementSpan { (vAbove) throws(WebPError) in
+                                    try coefficientStorage.withMutableElementSpan { (coefficients) throws(WebPError) in
+                                        try lumaWorkStorage.withMutableElementSpan { (lumaWork) throws(WebPError) in
+                                            try chromaWorkStorage.withMutableElementSpan {
+                                                (chromaWork) throws(WebPError) in
+                                                try scratchStorage.withMutableElementSpan {
+                                                    (scratch) throws(WebPError) in
+                                                    try probabilityStorage.withElementSpan {
+                                                        (probabilities) throws(WebPError) in
+                                                        try VP8Constants.zigzag.withElementSpan {
+                                                            (zigzag) throws(WebPError) in
+                                                            try decodeRows(
+                                                                input: input,
+                                                                luma: &luma,
+                                                                u: &u,
+                                                                v: &v,
+                                                                lumaAbove: &lumaAbove,
+                                                                uAbove: &uAbove,
+                                                                vAbove: &vAbove,
+                                                                filterInfo: &filterInfo,
+                                                                coefficients: &coefficients,
+                                                                lumaWork: &lumaWork,
+                                                                chromaWork: &chromaWork,
+                                                                scratch: &scratch,
+                                                                probabilities: probabilities,
+                                                                zigzag: zigzag,
+                                                                deliver: deliver
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -297,23 +332,29 @@ struct LossyDecoder {
         let chromaStride = macroblockColumns * 8
         let chromaExtraRows = extraRows / 2
 
-        for row in 0..<macroblockRows {
-            for index in 0..<4 {
-                subblockModesLeft[index] = 0
-            }
-            nonZeroLeft = 0
-            let partition = row % tokenDecoders.count
+        var firstColumn = nextColumn
+        var pendingHeader = pendingHeader
 
-            for column in 0..<macroblockColumns {
-                let segment = header.updatesSegmentMap ? readSegment(input) : 0
-                let skipsCoefficients =
-                    header.skipsCoefficientsWhenFlagged
-                    && headerDecoder.read(header.skipProbability, input)
-                let lumaMode = readModes(column: column, input: input)
-                let chromaMode = readChromaMode(input)
+        for row in nextRow..<macroblockRows {
+            // A pending header has already set its contexts for the macroblock to its right.
+            if firstColumn == 0, pendingHeader == nil {
+                for index in 0..<4 {
+                    subblockModesLeft[index] = 0
+                }
+                nonZeroLeft = 0
+            }
+            let partition = row % tokenDecoders.count
+            let mayRunOut = partitionEnds[partition] > input.count
+
+            for column in firstColumn..<macroblockColumns {
+                let macroblock = pendingHeader ?? readMacroblockHeader(column: column, input: input)
+                pendingHeader = nil
+                let segment = macroblock.segment
+                let lumaMode = macroblock.lumaMode
 
                 var hasCoefficients = false
-                if !skipsCoefficients {
+                if !macroblock.skipsCoefficients {
+                    let previousState = mayRunOut ? residualState(column: column, partition: partition) : nil
                     hasCoefficients = readResiduals(
                         column: column,
                         lumaMode: lumaMode,
@@ -324,6 +365,13 @@ struct LossyDecoder {
                         probabilities: probabilities,
                         zigzag: zigzag
                     )
+                    if let previousState, tokenDecoders[partition].dependsOnMissingBytes {
+                        restore(previousState, column: column, partition: partition)
+                        nextRow = row
+                        nextColumn = column
+                        self.pendingHeader = macroblock
+                        return
+                    }
                 } else {
                     clearResidualContexts(column: column, hasSecondOrder: lumaMode != .subblocks)
                 }
@@ -332,7 +380,7 @@ struct LossyDecoder {
                     column: column,
                     row: row,
                     lumaMode: lumaMode,
-                    chromaMode: chromaMode,
+                    chromaMode: macroblock.chromaMode,
                     hasCoefficients: hasCoefficients,
                     luma: &luma,
                     u: &u,
@@ -357,6 +405,8 @@ struct LossyDecoder {
                 let filtersInnerEdges = usesSubblocks || hasCoefficients
                 filterInfo[column] = UInt8(segment * 2 + (usesSubblocks ? 1 : 0)) | (filtersInnerEdges ? 0x80 : 0)
             }
+
+            firstColumn = 0
 
             guard !tokenDecoders[partition].isPastEnd, !headerDecoder.isPastEnd else {
                 throw WebPError(.truncated)
@@ -404,6 +454,25 @@ struct LossyDecoder {
                 }
             }
         }
+        nextRow = macroblockRows
+    }
+
+    /// Reads the fields that precede a macroblock's coefficients, section 19.3.
+    ///
+    /// They are in the first partition, which has arrived as a whole.
+    @inline(always)
+    private mutating func readMacroblockHeader(column: Int, input: Span<UInt8>) -> MacroblockHeader {
+        let segment = header.updatesSegmentMap ? readSegment(input) : 0
+        let skipsCoefficients =
+            header.skipsCoefficientsWhenFlagged && headerDecoder.read(header.skipProbability, input)
+        let lumaMode = readModes(column: column, input: input)
+        let chromaMode = readChromaMode(input)
+        return MacroblockHeader(
+            segment: segment,
+            skipsCoefficients: skipsCoefficients,
+            lumaMode: lumaMode,
+            chromaMode: chromaMode
+        )
     }
 
     /// Reads a macroblock's segment, section 10.
@@ -479,6 +548,18 @@ struct LossyDecoder {
     }
 
     // MARK: - Residuals
+
+    /// Returns the state that reading a macroblock's coefficients changes.
+    private func residualState(column: Int, partition: Int) -> ResidualState {
+        ResidualState(decoder: tokenDecoders[partition], above: nonZeroAbove[column], left: nonZeroLeft)
+    }
+
+    /// Returns to the state before a macroblock's coefficients, to read them again later.
+    private mutating func restore(_ state: ResidualState, column: Int, partition: Int) {
+        tokenDecoders[partition] = state.decoder
+        nonZeroAbove[column] = state.above
+        nonZeroLeft = state.left
+    }
 
     /// Resets the coefficient contexts of a macroblock without coefficients.
     private mutating func clearResidualContexts(column: Int, hasSecondOrder: Bool) {

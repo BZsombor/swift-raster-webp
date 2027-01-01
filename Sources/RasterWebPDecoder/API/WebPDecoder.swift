@@ -275,13 +275,14 @@ public enum WebPDecoder {
         }
 
         var converter = try YUVRowConverter(width: image.width, height: image.height, budget: &budget)
-        try LossyDecoder.decode(
+        var decoder = try LossyDecoder(
             input: bytes,
             payload: image.bitstream,
             width: image.width,
             height: image.height,
             budget: &budget
-        ) { luma, u, v, rows in
+        )
+        try decoder.decodeRows(input: bytes) { luma, u, v, rows in
             converter.convert(luma: luma, u: u, v: v, rows: rows, hasAlpha: hasAlpha, into: &pixels)
         }
     }
