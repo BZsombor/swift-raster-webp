@@ -17,7 +17,7 @@ It decodes every kind of WebP file: lossless and lossy images, transparency and 
 Add the package to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "1.0.0-rc.1")
+.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "1.0.0")
 ```
 
 ```swift
@@ -146,7 +146,7 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 - [x] Lossy decoding (VP8) with alpha
 - [x] Animation decoding, and ICC, EXIF and XMP access
 - [x] Lossless encoding (VP8L) with metadata
-- [ ] The 1.0 release
+- [x] The 1.0 release
 
 Ideas for later versions, without a schedule or a promise:
 
