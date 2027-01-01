@@ -43,7 +43,7 @@ Watch for these differences:
 | `WebPConfig.quality` and `method`, for lossy files | `WebPLossyEncodingOptions.quality` and `effort` |
 | `WebPConfig.exact` | `WebPLosslessEncodingOptions.preservesTransparentColor` |
 | `WebPMuxSetChunk` for metadata | The `metadata` parameter of `encodeLossless` and `encodeLossy` |
-| `WebPAnimEncoder`, for lossless frames | `WebPAnimationEncoder` |
+| `WebPAnimEncoder` | `WebPAnimationEncoder` |
 
 libwebp changes the color of fully transparent pixels by default, even in lossless files. This package keeps it. To get libwebp's behavior, which usually makes smaller files, turn that off:
 
@@ -52,7 +52,7 @@ let options = WebPLosslessEncodingOptions(preservesTransparentColor: false)
 let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, options: options)
 ```
 
-`WebPAnimEncoderAdd` takes the time at which a frame starts, while `WebPAnimationEncoder` takes how long it is shown. It also keeps frames that change nothing, which libwebp merges with the one before.
+`WebPAnimEncoderAdd` takes the time at which a frame starts, while `WebPAnimationEncoder` takes how long it is shown. It also keeps frames that change nothing, which libwebp merges with the one before. Each frame is lossless or lossy, as the caller chooses; there is no counterpart of `allow_mixed`, which tries both.
 
 A quality number gives lossy files of about the same size and quality as in libwebp, but not the same bytes.
 
@@ -70,7 +70,7 @@ let image = try WebPDecoder.decodeCGImage(bytes)
 
 This package has no counterpart for these features of libwebp:
 
-- near-lossless encoding, and lossy frames in an animation;
+- near-lossless encoding;
 - the other settings of `WebPConfig` for lossy files, such as a target size, the filter, the number of segments and lossy alpha;
 - decoding a file while it arrives;
 - scaling or cropping while decoding;

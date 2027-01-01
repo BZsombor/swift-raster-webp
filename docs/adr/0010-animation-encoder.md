@@ -32,4 +32,4 @@ RFC 9649, section 2.7, lets a frame cover any area of the canvas at even coordin
 - The encoder needs one canvas more than a still image, plus the encoded frames. [The measurements](../performance/m7-animation-encoder.md) compare its size, speed and memory with libwebp's.
 - `WebPImageInfo.hasAlpha` can be true for an animation that never shows a transparent pixel.
 - All frames of an animation share one ICC profile, given when the encoder is created.
-- Lossy frames, key frames and merging equal frames can be added without breaking the API.
+- Key frames and merging equal frames can be added without breaking the API. [ADR 0012](0012-lossy-animation-frames.md) adds lossy frames.

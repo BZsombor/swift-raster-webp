@@ -45,6 +45,10 @@ for image in images {
 let file = try encoder.finish()
 ```
 
+For photos and video, append lossy frames with ``WebPAnimationEncoder/appendLossy(_:duration:options:)`` instead, or mix both kinds: titles without loss between lossy scenes, for example. A lossless frame after a lossy one is exact, so it stores everything that lossy frames changed again. Changing between the kinds in every frame makes large files.
+
+A lossy frame leaves out changes that are smaller than the loss at its quality. The noise of a camera then stands still where nothing else changes, which makes files much smaller. Small changes that go on, like a slow fade, are stored as soon as they add up. Quality 100 leaves nothing out.
+
 The encoder reads `WebPPixelFormat` and `WebPImage` from RasterWebPCore, which this module re-exports, so a decoded image can be encoded again directly.
 
 ## Topics

@@ -10,6 +10,7 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 - `WebPAnimationEncoder.appendLossless` for a `CGImage`, in `RasterWebPCoreGraphics`.
 - `WebPEncoder.encodeLossy`, which writes lossy (VP8) images with a quality from 0 to 100, three effort levels, exact transparency and metadata. The same input gives the same file on every platform.
 - `WebPEncoder.encodeLossy` for a `CGImage`, in `RasterWebPCoreGraphics`.
+- `WebPAnimationEncoder.appendLossy`, also for a `CGImage`, which appends lossy frames. They can be mixed with lossless ones, which stay exact. Changes that are smaller than the loss at the chosen quality, like the noise of a camera, are not stored.
 
 ### Changed
 
