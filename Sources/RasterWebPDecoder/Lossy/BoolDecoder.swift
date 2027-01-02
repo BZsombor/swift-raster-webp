@@ -12,13 +12,29 @@ struct BoolDecoder {
     /// The number of value bits below the 8-bit comparison window.
     private var windowShift = -8
     private var position: Int
-    private let end: Int
+    private var end: Int
     private var virtualBitCount = 0
 
     /// Creates a decoder for one partition.
     init(range partition: Range<Int>) {
         position = partition.lowerBound
         end = partition.upperBound
+    }
+
+    /// Moves the end of the partition when more of it has arrived.
+    ///
+    /// The values read so far must not depend on bytes past the previous end.
+    mutating func extend(to newEnd: Int) {
+        // Real bits take the place of the zero bits past the previous end.
+        value &>>= UInt64(truncatingIfNeeded: virtualBitCount)
+        windowShift &-= virtualBitCount
+        virtualBitCount = 0
+        end = newEnd
+    }
+
+    /// Whether the last values may depend on bytes past the end of the partition.
+    var dependsOnMissingBytes: Bool {
+        virtualBitCount > max(windowShift, 0)
     }
 
     /// The number of bits past the end that valid streams may use. The reference decoder reads

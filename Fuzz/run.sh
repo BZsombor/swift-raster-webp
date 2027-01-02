@@ -2,7 +2,7 @@
 #
 # Builds and runs a fuzzer with libFuzzer and AddressSanitizer on Linux.
 #
-#   Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder> [seconds]
+#   Fuzz/run.sh <container|decoder|incremental|vp8l|vp8|animation|encoder> [seconds]
 #
 # On macOS, run it in a container:
 #
@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-readonly target="${1:?usage: Fuzz/run.sh <container|decoder|vp8l|vp8|animation|encoder> [seconds]}"
+readonly target="${1:?usage: Fuzz/run.sh <container|decoder|incremental|vp8l|vp8|animation|encoder> [seconds]}"
 readonly seconds="${2:-60}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +19,7 @@ readonly work="${FUZZ_WORK:-/tmp/raster-webp-fuzz}/${target}"
 case "${target}" in
     container) harness="FuzzContainer" ;;
     decoder) harness="FuzzDecoder" ;;
+    incremental) harness="FuzzIncremental" ;;
     vp8l) harness="FuzzVP8L" ;;
     vp8) harness="FuzzVP8" ;;
     animation) harness="FuzzAnimation" ;;
@@ -45,7 +46,7 @@ build_library RasterWebPDecoder
 build_library RasterWebPEncoder
 
 swiftc "${flags[@]}" -module-name "${harness}" \
-    "${root}/Fuzz/Sources/${harness}.swift" \
+    "${root}/Fuzz/Sources/${harness}.swift" "${root}/Fuzz/Sources/IncrementalCheck.swift" \
     -lRasterWebPEncoder -lRasterWebPDecoder -lRasterWebPCore \
     -o "${work}/fuzzer"
 

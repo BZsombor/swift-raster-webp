@@ -4,6 +4,11 @@ This file lists the notable changes. The format is based on [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `WebPIncrementalDecoder`, which decodes the rows of an image while its file is still arriving. The finished image is the same as that of `WebPDecoder`, and a file that arrives in many parts takes little more time. For an animation, it returns the first frame.
+- A guide for decoding files while they arrive.
+
 ## [1.0.0] - 2027-01-02
 
 The code of the library is the same as in 1.0.0-rc.1. Code written for 0.5 must be adapted once, as the [notes of 1.0.0-rc.1](https://github.com/BZsombor/swift-raster-webp/releases/tag/1.0.0-rc.1) describe.

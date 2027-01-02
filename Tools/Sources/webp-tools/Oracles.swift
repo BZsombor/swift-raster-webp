@@ -10,6 +10,11 @@ func buildLosslessOracle(in work: URL) throws -> URL {
     try buildOracle("lossless-oracle", library: "libwebp", in: work)
 }
 
+/// Compiles `Tools/Oracle/incremental-oracle.c` against the installed libwebp and returns the program.
+func buildIncrementalOracle(in work: URL) throws -> URL {
+    try buildOracle("incremental-oracle", library: "libwebp", in: work)
+}
+
 /// Compiles one of the C programs in `Tools/Oracle` with the flags that `pkg-config` gives for
 /// a libwebp library.
 private func buildOracle(_ name: String, library: String, in work: URL) throws -> URL {

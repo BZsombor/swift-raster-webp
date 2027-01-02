@@ -105,22 +105,22 @@ public enum WebPDecoder {
         return isAligned && isTightlyPacked && options.pixelFormat.bytesPerPixel == 4
     }
 
-    /// Creates an image whose pixels `fill` writes into storage of four bytes per pixel.
-    static func makeImage(
+    /// Creates an image whose pixels `fill` writes into zero-filled storage of four bytes per pixel.
+    static func makeImage<Failure: Error>(
         width: Int,
         height: Int,
         options: WebPDecodingOptions,
-        fill: (UnsafeMutableRawBufferPointer) throws(WebPError) -> Void
-    ) throws(WebPError) -> WebPImage {
+        fill: (UnsafeMutableRawBufferPointer) throws(Failure) -> Void
+    ) throws(Failure) -> WebPImage {
         let bytesPerRow = width * options.pixelFormat.bytesPerPixel
 
         // Decoding happens in place, so the storage must hold four bytes for every pixel.
         let capacity = width * height * 4
-        var failure: WebPError?
+        var failure: Failure?
         let pixels = unsafe [UInt8](unsafeUninitializedCapacity: capacity) { buffer, initializedCount in
             unsafe buffer.initialize(repeating: 0)
             initializedCount = bytesPerRow * height
-            do throws(WebPError) {
+            do throws(Failure) {
                 try unsafe fill(UnsafeMutableRawBufferPointer(buffer))
             } catch {
                 failure = error
@@ -139,6 +139,20 @@ public enum WebPDecoder {
             bytesPerRow: bytesPerRow,
             pixels: pixels
         )
+    }
+
+    /// Copies ARGB pixels to the start of `storage`, which holds at least four bytes per pixel.
+    static func copyPixels(_ pixels: [UInt32], count: Int, to storage: UnsafeMutableRawBufferPointer) {
+        let copy: (UnsafeRawBufferPointer) -> Void = { bytes in
+            let byteCount = count * MemoryLayout<UInt32>.stride
+            unsafe storage.copyMemory(from: UnsafeRawBufferPointer(rebasing: bytes[..<byteCount]))
+        }
+        // Swift 6.3 requires this marker here, while Swift 6.4 reports it as unnecessary.
+        #if compiler(>=6.4)
+            pixels.withUnsafeBytes(copy)
+        #else
+            unsafe pixels.withUnsafeBytes(copy)
+        #endif
     }
 
     /// Copies four-byte rows into the output, packing them to three bytes when required.
@@ -260,9 +274,23 @@ public enum WebPDecoder {
             return
         }
 
-        // The alpha plane goes straight into the top byte of the output pixels, and the color
-        // conversion keeps it there.
         let hasAlpha = image.alphaPayload != nil
+        var (decoder, converter) = try beginLossyImage(bytes, image, budget: &budget, into: &pixels)
+        try decoder.decodeRows(input: bytes) { luma, u, v, rows in
+            converter.convert(luma: luma, u: u, v: v, rows: rows, hasAlpha: hasAlpha, into: &pixels)
+        }
+    }
+
+    /// Decodes the alpha plane and the frame header of a lossy image.
+    ///
+    /// The alpha plane goes straight into the top byte of the output pixels, and the color
+    /// conversion keeps it there.
+    static func beginLossyImage(
+        _ bytes: Span<UInt8>,
+        _ image: ImageSource,
+        budget: inout MemoryBudget,
+        into pixels: inout MutableSpan<UInt32>
+    ) throws(WebPError) -> (LossyDecoder, YUVRowConverter) {
         if let alphaPayload = image.alphaPayload {
             try AlphaDecoder.decode(
                 input: bytes,
@@ -274,16 +302,15 @@ public enum WebPDecoder {
             )
         }
 
-        var converter = try YUVRowConverter(width: image.width, height: image.height, budget: &budget)
-        try LossyDecoder.decode(
+        let converter = try YUVRowConverter(width: image.width, height: image.height, budget: &budget)
+        let decoder = try LossyDecoder(
             input: bytes,
             payload: image.bitstream,
             width: image.width,
             height: image.height,
             budget: &budget
-        ) { luma, u, v, rows in
-            converter.convert(luma: luma, u: u, v: v, rows: rows, hasAlpha: hasAlpha, into: &pixels)
-        }
+        )
+        return (decoder, converter)
     }
 }
 

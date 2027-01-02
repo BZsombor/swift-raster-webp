@@ -8,7 +8,7 @@ struct BitReader {
 
     private var window: UInt64 = 0
     private var position: Int
-    private let end: Int
+    private var end: Int
     private var virtualBitCount = 0
 
     /// The number of bits in the window, including virtual zero bits past the end of the data.
@@ -18,6 +18,16 @@ struct BitReader {
     init(range: Range<Int>) {
         position = range.lowerBound
         end = range.upperBound
+    }
+
+    /// Moves the end of the data when more of it has arrived.
+    ///
+    /// The bits consumed so far must not include bits past the previous end.
+    mutating func extend(to newEnd: Int) {
+        // Real bits take the place of the zero bits past the previous end.
+        availableBitCount &-= virtualBitCount
+        virtualBitCount = 0
+        end = newEnd
     }
 
     /// Whether more bits were consumed than the data contains.

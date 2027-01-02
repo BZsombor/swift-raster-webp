@@ -5,8 +5,14 @@ enum InverseTransform {
     case subtractGreen(width: Int)
     case colorIndexing(widthBits: Int, packedWidth: Int, width: Int, colors: [UInt32])
 
-    /// Applies the transform in place to an image of the given height.
-    func apply(to pixels: inout MutableSpan<UInt32>, height: Int) {
+    /// Applies the transform in place to rows of an image.
+    ///
+    /// - Parameters:
+    ///   - pixels: The pixels, without gaps between rows.
+    ///   - height: The number of rows to transform.
+    ///   - firstRow: The image row of the first one. The predictor also reads the row before it.
+    ///   - start: The index of the first pixel to transform.
+    func apply(to pixels: inout MutableSpan<UInt32>, height: Int, firstRow: Int = 0, at start: Int = 0) {
         switch self {
         case .predictor(let blockBits, let blockColumns, let width, let modes):
             modes.withElementSpan { modes in
@@ -16,7 +22,9 @@ enum InverseTransform {
                     height: height,
                     blockBits: blockBits,
                     blockColumns: blockColumns,
-                    modes: modes
+                    modes: modes,
+                    firstRow: firstRow,
+                    at: start
                 )
             }
         case .color(let blockBits, let blockColumns, let width, let elements):
@@ -27,11 +35,13 @@ enum InverseTransform {
                     height: height,
                     blockBits: blockBits,
                     blockColumns: blockColumns,
-                    elements: elements
+                    elements: elements,
+                    firstRow: firstRow,
+                    at: start
                 )
             }
         case .subtractGreen(let width):
-            InverseTransforms.addGreen(to: &pixels, count: width * height)
+            InverseTransforms.addGreen(to: &pixels, count: width * height, at: start)
         case .colorIndexing(let widthBits, let packedWidth, let width, let colors):
             colors.withElementSpan { colors in
                 InverseTransforms.expandColorIndexes(
@@ -40,7 +50,8 @@ enum InverseTransform {
                     packedWidth: packedWidth,
                     height: height,
                     widthBits: widthBits,
-                    colors: colors
+                    colors: colors,
+                    at: start
                 )
             }
         }
@@ -146,36 +157,42 @@ enum InverseTransforms {
         height: Int,
         blockBits: Int,
         blockColumns: Int,
-        modes: Span<UInt32>
+        modes: Span<UInt32>,
+        firstRow: Int = 0,
+        at start: Int = 0
     ) {
-        // The top-left pixel is predicted as black, and the rest of the top row from the left.
-        pixels[0] = add(pixels[0], 0xFF00_0000)
-        var column = 1
-        while column < width {
-            pixels[column] = add(pixels[column], pixels[column &- 1])
-            column &+= 1
+        var row = firstRow
+        if row == 0 {
+            // The top-left pixel is predicted as black, and the rest of the top row from the left.
+            pixels[start] = add(pixels[start], 0xFF00_0000)
+            var index = start &+ 1
+            while index < start &+ width {
+                pixels[index] = add(pixels[index], pixels[index &- 1])
+                index &+= 1
+            }
+            row = 1
         }
 
-        var row = 1
-        while row < height {
-            let rowStart = row &* width
+        let endRow = firstRow &+ height
+        while row < endRow {
+            let rowStart = start &+ (row &- firstRow) &* width
 
             // The leftmost pixel of every other row is predicted from the pixel above it.
             pixels[rowStart] = add(pixels[rowStart], pixels[rowStart &- width])
 
             let modeRow = (row &>> blockBits) &* blockColumns
-            var start = 1
-            while start < width {
-                let block = start &>> blockBits
+            var column = 1
+            while column < width {
+                let block = column &>> blockBits
                 let end = min((block &+ 1) &<< blockBits, width)
                 let mode = (modes[modeRow &+ block] &>> 8) & 0xF
                 addPredictions(
                     to: &pixels,
                     mode: mode,
-                    range: (rowStart &+ start)..<(rowStart &+ end),
+                    range: (rowStart &+ column)..<(rowStart &+ end),
                     width: width
                 )
-                start = end
+                column = end
             }
             row &+= 1
         }
@@ -242,22 +259,24 @@ enum InverseTransforms {
         height: Int,
         blockBits: Int,
         blockColumns: Int,
-        elements: Span<UInt32>
+        elements: Span<UInt32>,
+        firstRow: Int = 0,
+        at start: Int = 0
     ) {
         var row = 0
         while row < height {
-            let rowStart = row &* width
-            let elementRow = (row &>> blockBits) &* blockColumns
-            var start = 0
-            while start < width {
-                let block = start &>> blockBits
+            let rowStart = start &+ row &* width
+            let elementRow = ((firstRow &+ row) &>> blockBits) &* blockColumns
+            var column = 0
+            while column < width {
+                let block = column &>> blockBits
                 let end = min((block &+ 1) &<< blockBits, width)
                 let element = elements[elementRow &+ block]
                 let greenToRed = Int32(Int8(truncatingIfNeeded: element))
                 let greenToBlue = Int32(Int8(truncatingIfNeeded: element &>> 8))
                 let redToBlue = Int32(Int8(truncatingIfNeeded: element &>> 16))
 
-                var index = rowStart &+ start
+                var index = rowStart &+ column
                 let blockEnd = rowStart &+ end
                 while index < blockEnd {
                     let pixel = pixels[index]
@@ -272,16 +291,17 @@ enum InverseTransforms {
                     pixels[index] = (pixel & 0xFF00_FF00) | (red &<< 16) | (UInt32(truncatingIfNeeded: blue) & 0xFF)
                     index &+= 1
                 }
-                start = end
+                column = end
             }
             row &+= 1
         }
     }
 
     /// Reverses the subtract green transform.
-    static func addGreen(to pixels: inout MutableSpan<UInt32>, count: Int) {
-        var index = 0
-        while index < count {
+    static func addGreen(to pixels: inout MutableSpan<UInt32>, count: Int, at start: Int = 0) {
+        var index = start
+        let end = start &+ count
+        while index < end {
             let pixel = pixels[index]
             let green = (pixel &>> 8) & 0xFF
             let redBlue = (pixel & 0x00FF_00FF) &+ (green &<< 16 | green)
@@ -292,7 +312,7 @@ enum InverseTransforms {
 
     /// Replaces color indexes with colors and unpacks bundled pixels.
     ///
-    /// Rows are expanded from the end of the image, so a packed value is always read before
+    /// The packed rows follow each other from `start`. They are expanded from the last one, so a packed value is always read before
     /// its position can be overwritten.
     static func expandColorIndexes(
         in pixels: inout MutableSpan<UInt32>,
@@ -300,7 +320,8 @@ enum InverseTransforms {
         packedWidth: Int,
         height: Int,
         widthBits: Int,
-        colors: Span<UInt32>
+        colors: Span<UInt32>,
+        at start: Int = 0
     ) {
         let bitsPerIndex = 8 &>> widthBits
         let indexMask = UInt32(truncatingIfNeeded: (1 &<< bitsPerIndex) &- 1)
@@ -308,8 +329,8 @@ enum InverseTransforms {
 
         var row = height &- 1
         while row >= 0 {
-            let packedRow = row &* packedWidth
-            let outputRow = row &* width
+            let packedRow = start &+ row &* packedWidth
+            let outputRow = start &+ row &* width
             var column = width &- 1
             while column >= 0 {
                 let packed = (pixels[packedRow &+ (column &>> widthBits)] &>> 8) & 0xFF

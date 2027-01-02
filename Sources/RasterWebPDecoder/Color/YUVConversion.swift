@@ -194,6 +194,9 @@ struct YUVRowConverter {
     private var deferredLuma: [UInt8]
     private var deferredRow = -1
 
+    /// The number of image rows, from the top, whose pixels are final.
+    private(set) var finishedRowCount = 0
+
     init(width: Int, height: Int, budget: inout MemoryBudget) throws(WebPError) {
         self.width = width
         self.height = height
@@ -343,6 +346,8 @@ struct YUVRowConverter {
                 at: row &* width
             )
         }
+
+        finishedRowCount = deferredRow >= 0 ? deferredRow : min(rows.firstRow + rows.rowCount, height)
 
         let last = start(endChroma &- 1)
         for index in 0..<chromaWidth {

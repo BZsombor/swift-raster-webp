@@ -10,4 +10,12 @@ extension Span where Element == UInt8 {
     func littleEndianUInt32(at offset: Int) -> UInt32 {
         littleEndianUInt24(at: offset) | UInt32(self[offset + 3]) << 24
     }
+
+    /// Checks that the first `count` bytes of a file are present, which a file that is still
+    /// arriving does not guarantee.
+    func requireCount(_ count: Int) throws(WebPError) {
+        guard count <= self.count else {
+            throw WebPError(.truncated)
+        }
+    }
 }

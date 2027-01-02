@@ -7,6 +7,7 @@ let pixelsOf640x480 = [UInt8](repeating: 0x7F, count: 640 * 480 * 4)
 
 struct ImageTooLarge: Error {}
 struct UploadRejected: Error {}
+struct IncompleteImage: Error {}
 
 func show(_ image: WebPImage) {}
 func show(_ image: WebPImage, for duration: Duration) {}

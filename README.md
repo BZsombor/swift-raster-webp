@@ -4,7 +4,7 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
-It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images. Lossy and animation encoding are not supported.
+It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It can decode an image while its file is still arriving. It encodes lossless images. Lossy and animation encoding are not supported.
 
 ## Requirements
 
@@ -58,6 +58,20 @@ while let frame = try decoder.nextFrame() {
 }
 ```
 
+Decode an image while its file is still arriving, and show the rows that are there:
+
+```swift
+var decoder = WebPIncrementalDecoder()
+var bytes: [UInt8] = []
+for try await part in download {
+    bytes += part
+    try decoder.update(bytes)
+    if let image = decoder.image() {
+        show(image)
+    }
+}
+```
+
 Encode pixels as a lossless WebP file. The file decodes to exactly these pixels, and the same input gives the same file on every platform:
 
 ```swift
@@ -101,6 +115,7 @@ let file = try WebPEncoder.encodeLossless(image)
 
 - [Decoding images](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingImages.md): output formats, Foundation's `Data`, your own memory, and how much memory decoding needs
 - [Decoding animations](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingAnimations.md): playing, repeating and reusing memory
+- [Decoding files while they arrive](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingArrivingFiles.md): when to show the image, incomplete files and the cost
 - [Decoding untrusted files](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/DecodingUntrustedFiles.md): limits, errors and metadata
 - [Migrating from libwebp](Sources/RasterWebPDecoder/RasterWebPDecoder.docc/MigratingFromLibwebp.md): counterparts, differences and missing features
 - [Example](Examples/README.md): a command-line program that prints the properties of WebP files
@@ -147,12 +162,12 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 - [x] Animation decoding, and ICC, EXIF and XMP access
 - [x] Lossless encoding (VP8L) with metadata
 - [x] The 1.0 release
+- [x] Decoding a file while it arrives
 
 Ideas for later versions, without a schedule or a promise:
 
 - [ ] Animation encoding
 - [ ] Lossy encoding (VP8) with alpha
-- [ ] Decoding a file while it arrives
 - [ ] Decoding row by row, for thumbnails of large images
 
 ## Implementation

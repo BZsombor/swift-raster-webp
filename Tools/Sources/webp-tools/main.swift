@@ -10,6 +10,7 @@ let usage = """
            webp-tools animation-golden <fixture-directory> <output-file>
            webp-tools speed <file>...
            webp-tools animation-speed <file>...
+           webp-tools incremental-speed <step-bytes> <file>...
            webp-tools differential <iterations> [seed]
            webp-tools animation-differential <iterations> [seed]
            webp-tools encoder-compare <corpus-directory> <cache-file>
@@ -40,6 +41,11 @@ do {
         )
     case ("animation-speed", 2...):
         try measureAnimationSpeed(files: arguments.dropFirst().map { URL(fileURLWithPath: $0) })
+    case ("incremental-speed", 3...):
+        guard let step = Int(arguments[1]), step > 0 else {
+            throw ToolFailure(description: usage)
+        }
+        try measureIncrementalDecoding(step: step, files: arguments.dropFirst(2).map { URL(fileURLWithPath: $0) })
     case ("speed", 2...):
         try measureSpeed(files: arguments.dropFirst().map { URL(fileURLWithPath: $0) })
     case ("differential", 2...3):

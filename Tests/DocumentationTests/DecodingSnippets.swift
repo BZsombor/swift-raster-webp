@@ -103,6 +103,45 @@ struct DecodingSnippets {
     }
 }
 
+@Suite("Incremental snippets")
+struct IncrementalSnippets {
+    /// A file that arrives in three parts.
+    private let download = AsyncThrowingStream<ArraySlice<UInt8>, any Error> { continuation in
+        let partSize = file.count / 3 + 1
+        for start in stride(from: 0, to: file.count, by: partSize) {
+            continuation.yield(file[start..<min(start + partSize, file.count)])
+        }
+        continuation.finish()
+    }
+
+    @Test func showWhileArriving() async throws {
+        var decoder = WebPIncrementalDecoder()
+        var bytes: [UInt8] = []
+        for try await part in download {
+            bytes += part
+            try decoder.update(bytes)
+            if let image = decoder.image() {
+                show(image)
+            }
+        }
+        #expect(try decoder.image() == WebPDecoder.decode(file))
+    }
+
+    @Test func showNewRows() throws {
+        let bytes = file
+        var decoder = WebPIncrementalDecoder()
+        let previousRowCount = decoder.decodedRowCount
+        try decoder.update(bytes)
+        if decoder.decodedRowCount > previousRowCount, let image = decoder.image() {
+            show(image)
+        }
+
+        guard let info = decoder.info, decoder.decodedRowCount == info.height else {
+            throw IncompleteImage()
+        }
+    }
+}
+
 @Suite("Animation snippets")
 struct AnimationSnippets {
     private let bytes = file
