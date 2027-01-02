@@ -18,6 +18,13 @@ struct EncodingSnippets {
         #expect(try WebPDecoder.decode(file).pixels == pixels)
     }
 
+    @Test func encodeAgain() throws {
+        let image = try WebPDecoder.decode(bytes)
+        let file = try WebPEncoder.encodeLossless(image, metadata: WebPMetadata(parsing: bytes))
+        #expect(try WebPDecoder.decode(file) == image)
+        #expect(try WebPMetadata(parsing: file) == WebPMetadata(parsing: bytes))
+    }
+
     @Test func metadata() throws {
         let file = try WebPEncoder.encodeLossless(
             pixels,

@@ -47,6 +47,13 @@ Images with eight bits per component, RGB colors and no premultiplied alpha are 
 
 The EXIF orientation of a file is not applied to the image. `WebPMetadata` returns the EXIF metadata.
 
+To encode a WebP file again, decode it to a `WebPImage` instead of a `CGImage`. The premultiplied pixels of a `CGImage` round the colors of translucent pixels, and the image has no EXIF or XMP metadata:
+
+```swift
+let image = try WebPDecoder.decode(bytes)
+let file = try WebPEncoder.encodeLossless(image, metadata: WebPMetadata(parsing: bytes))
+```
+
 On platforms without CoreGraphics, this module is empty.
 
 ## Topics

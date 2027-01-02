@@ -17,7 +17,7 @@ It decodes every kind of WebP file: lossless and lossy images, transparency and 
 Add the package to your `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "1.0.0-rc.1")
+.package(url: "https://github.com/BZsombor/swift-raster-webp.git", from: "1.0.0")
 ```
 
 ```swift
@@ -168,7 +168,7 @@ These are not recordings, and real animations can give other results. [The measu
 - [x] Lossy decoding (VP8) with alpha
 - [x] Animation decoding, and ICC, EXIF and XMP access
 - [x] Lossless encoding (VP8L) with metadata
-- [ ] The 1.0 release
+- [x] The 1.0 release
 - [x] Animation encoding with lossless frames
 
 Ideas for later versions, without a schedule or a promise:
