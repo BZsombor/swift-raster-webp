@@ -290,8 +290,9 @@ struct IncrementalDecoderTests {
     }
 
     @Test func aHugeCanvasNeedsNoMemoryBeforeItsPixels() throws {
-        // Only the header of the largest VP8L image, in a file that claims to be longer.
-        var bytes = VP8LFile.make(width: 16384, height: 16384) { writer in
+        // Only the header of a large VP8L image, in a file that claims to be longer. The largest
+        // size would exceed every memory limit on a 32-bit platform.
+        var bytes = VP8LFile.make(width: 8192, height: 8192) { writer in
             for _ in 0..<1000 {
                 writer.write(0, bits: 32)
             }
@@ -303,7 +304,7 @@ struct IncrementalDecoderTests {
             )
         )
         try decoder.update(bytes)
-        #expect(decoder.info?.width == 16384)
+        #expect(decoder.info?.width == 8192)
         #expect(decoder.image() == nil)
     }
 }
