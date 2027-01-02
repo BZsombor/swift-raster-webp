@@ -311,4 +311,47 @@
             #expect(error?.kind == .invalidImage)
         }
     }
+
+    @Suite("Encoding an animation from CGImage")
+    struct AnimationEncodingTests {
+        @Test("ImageIO shows the encoded frames")
+        func imageIO() throws {
+            // A square moves over a translucent image, so the frames use areas and disposal.
+            let info = CGImageAlphaInfo.last.rawValue
+            var encoder = try WebPAnimationEncoder(width: 256, height: 256)
+            var images: [CGImage] = []
+            for step in 0..<4 {
+                var pixels = step == 3 ? [UInt8](repeating: 0, count: everyAlpha.count) : everyAlpha
+                for row in 40..<80 {
+                    for column in 50 * step..<50 * step + 40 {
+                        let index = (row * 256 + column) * 4
+                        pixels.replaceSubrange(index..<index + 4, with: [200, 100, 50, 255])
+                    }
+                }
+                images.append(try makeImage(pixels, width: 256, height: 256, info: info))
+                try encoder.appendLossless(images[step], duration: .milliseconds(100))
+            }
+            let file = try encoder.finish()
+
+            let source = try #require(CGImageSourceCreateWithData(Data(file) as CFData, nil))
+            #expect(CGImageSourceGetCount(source) == 4)
+            var decoder = try WebPAnimationDecoder(file)
+            for (index, image) in images.enumerated() {
+                let shown = try #require(CGImageSourceCreateImageAtIndex(source, index, nil))
+                #expect(largestDifference(try draw(shown), try draw(image)) <= 1)
+                #expect(
+                    try decoder.nextFrame()?.image.pixels
+                        == WebPDecoder.decode(WebPEncoder.encodeLossless(image)).pixels
+                )
+            }
+        }
+
+        @Test("An image of another size is rejected")
+        func size() throws {
+            var encoder = try WebPAnimationEncoder(width: 256, height: 255)
+            let image = try makeImage(everyAlpha, width: 256, height: 256, info: CGImageAlphaInfo.last.rawValue)
+            let error = #expect(throws: WebPError.self) { try encoder.appendLossless(image, duration: .zero) }
+            #expect(error?.kind == .invalidImage)
+        }
+    }
 #endif

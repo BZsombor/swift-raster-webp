@@ -4,7 +4,7 @@ WebP support written entirely in Swift, with no C dependencies and no Foundation
 
 This package is the first building block of **raster**, a planned cross-platform image library for Swift.
 
-It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images. Lossy and animation encoding are not supported.
+It decodes every kind of WebP file: lossless and lossy images, transparency and animations, and it reads ICC profiles and EXIF and XMP metadata. It encodes lossless images and animations. Lossy encoding is not supported.
 
 ## Requirements
 
@@ -78,6 +78,16 @@ let file = try WebPEncoder.encodeLossless(
 let again = try WebPEncoder.encodeLossless(try WebPDecoder.decode(bytes))
 ```
 
+Encode an animation from images of the whole canvas. Only what changes between two frames is stored, and every frame decodes to exactly its pixels:
+
+```swift
+var encoder = try WebPAnimationEncoder(width: 640, height: 480)
+for image in images {
+    try encoder.appendLossless(image, duration: .milliseconds(40))
+}
+let file = try encoder.finish()
+```
+
 Read the properties of a file without decoding it, and its color profile and metadata:
 
 ```swift
@@ -139,6 +149,18 @@ The lossless encoder, compared with libwebp 1.6.0 on 147 icons, screenshots, pho
 
 libwebp still writes smaller icons. Two of the encoder's loops skip bounds checks after checking their ranges up front; [the encoder's measurements](docs/performance/m5-vp8l-encoder.md) cover each category, the method and the binary size.
 
+Animations of ten lossless frames, compared with libwebp 1.6.0's `WebPAnimEncoder` in twelve kinds of changes put together from the same images, as geometric means:
+
+| Encoder | Size | Time | Extra memory |
+|---|---:|---:|---:|
+| libwebp, default | 100% | 100% | 100% |
+| libwebp, smallest size | 98.6% | 244% | 133% |
+| swift-raster-webp `.fast` | 107.5% | 8% | 16% |
+| swift-raster-webp `.balanced` (default) | 101.2% | 17% | 16% |
+| swift-raster-webp `.best` | 97.6% | 74% | 16% |
+
+These are not recordings, and real animations can give other results. [The measurements](docs/performance/m7-animation-encoder.md) list every animation.
+
 ## Roadmap
 
 - [x] RIFF container parsing and image properties
@@ -147,11 +169,11 @@ libwebp still writes smaller icons. Two of the encoder's loops skip bounds check
 - [x] Animation decoding, and ICC, EXIF and XMP access
 - [x] Lossless encoding (VP8L) with metadata
 - [x] The 1.0 release
+- [x] Animation encoding with lossless frames
 
 Ideas for later versions, without a schedule or a promise:
 
-- [ ] Animation encoding
-- [ ] Lossy encoding (VP8) with alpha
+- [ ] Lossy encoding (VP8) with alpha, for images and animations
 - [ ] Decoding a file while it arrives
 - [ ] Decoding row by row, for thumbnails of large images
 

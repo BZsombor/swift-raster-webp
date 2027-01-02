@@ -32,7 +32,8 @@ public struct WebPError: Error, Hashable, Sendable {
         /// The output buffer or its layout cannot hold the decoded image.
         public static var invalidOutputBuffer: Kind { Kind(rawValue: 6) }
 
-        /// The pixels to encode, their size or layout, or the metadata cannot form a WebP file.
+        /// The pixels to encode, their size or layout, the metadata, or the timing or number of
+        /// frames cannot form a WebP file.
         public static var invalidImage: Kind { Kind(rawValue: 7) }
     }
 
@@ -111,8 +112,12 @@ extension WebPError {
         case pixelBufferTooSmall
         case invalidInputBytesPerRow
         case premultipliedImage
-        case metadataTooLarge
+        case fileTooLarge
         case imageConversionFailed
+        case frameImageSizeMismatch
+        case invalidDuration
+        case invalidLoopCount
+        case noFrames
 
         var kind: Kind {
             switch self {
@@ -138,7 +143,8 @@ extension WebPError {
             case .outputBufferTooSmall, .invalidBytesPerRow:
                 .invalidOutputBuffer
             case .invalidImageSize, .pixelBufferTooSmall, .invalidInputBytesPerRow, .premultipliedImage,
-                .metadataTooLarge, .imageConversionFailed:
+                .fileTooLarge, .imageConversionFailed, .frameImageSizeMismatch, .invalidDuration, .invalidLoopCount,
+                .noFrames:
                 .invalidImage
             }
         }
@@ -193,8 +199,12 @@ extension WebPError {
             case .pixelBufferTooSmall: "The pixel buffer is too small for the image size."
             case .invalidInputBytesPerRow: "The input row size is too small for the image width."
             case .premultipliedImage: "The image has premultiplied alpha, which cannot be encoded losslessly."
-            case .metadataTooLarge: "The metadata makes the file larger than a WebP file can be."
+            case .fileTooLarge: "The file would be larger than a WebP file can be."
             case .imageConversionFailed: "CoreGraphics cannot convert the image."
+            case .frameImageSizeMismatch: "The size of the frame differs from the canvas size."
+            case .invalidDuration: "The frame duration is negative or longer than 16777215 milliseconds."
+            case .invalidLoopCount: "The loop count is negative or larger than 65535."
+            case .noFrames: "The animation has no frames."
             }
         }
     }

@@ -34,6 +34,14 @@ if [[ -z "${breakages}" ]]; then
     exit 1
 fi
 
+# The check also reports package declarations, which no user of the library can see. The reasons
+# for errors are one, and new features add to them.
+breakages="$(grep -v " WebPError\.Detail\." <<< "${breakages}" || true)"
+if [[ -z "${breakages}" ]]; then
+    echo "Only package declarations changed."
+    exit 0
+fi
+
 level=warning
 if [[ -n "$(git tag --list '[1-9]*')" ]]; then
     level=error

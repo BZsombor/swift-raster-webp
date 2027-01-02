@@ -17,16 +17,32 @@ enum LosslessEncoder {
         options: WebPLosslessEncodingOptions,
         reload: (inout ARGBImage) -> Void
     ) throws(WebPError) -> [UInt8] {
-        let container = try RIFFWriter(
-            width: image.width,
-            height: image.height,
-            hasAlpha: image.hasAlpha,
-            metadata: metadata
-        )
+        let container = try RIFFWriter(width: image.width, height: image.height, metadata: metadata)
         let configuration = Configuration(options.effort)
-        var choice: TransformChoice
-        if !configuration.triesTransforms {
-            choice = image.pixels.withElementSpan {
+        let choice = chooseTransforms(for: &image, configuration: configuration, reload: reload).choice
+
+        var file = container.header(hasAlpha: image.hasAlpha)
+        let chunkOffset = file.count
+        RIFFWriter.beginChunk("VP8L", in: &file)
+        var writer = BitWriter(appendingTo: file, trailerByteCount: container.trailerByteCount)
+        write(&image, choice: choice, configuration: configuration, to: &writer)
+        file = writer.finish()
+        RIFFWriter.endChunk(at: chunkOffset, in: &file)
+        try container.finish(&file)
+        return file
+    }
+
+    /// Chooses the transforms for an image, which is the same afterwards.
+    ///
+    /// The cost ranks images of the same size at the same effort: it is an estimate, or the size
+    /// of a quick trial when the effort tries every choice.
+    static func chooseTransforms(
+        for image: inout ARGBImage,
+        configuration: Configuration,
+        reload: (inout ARGBImage) -> Void
+    ) -> (choice: TransformChoice, cost: UInt64) {
+        guard configuration.triesTransforms else {
+            return image.pixels.withElementSpan {
                 Analysis.chooseTransforms(
                     $0,
                     width: image.width,
@@ -34,37 +50,33 @@ enum LosslessEncoder {
                     rowStep: configuration.analysisRowStep
                 )
             }
-        } else {
-            // Each choice is tried with the fastest settings, which rank the choices well
-            // enough for a fraction of the time.
-            let trial = Configuration(.fast)
-            var candidates: [TransformChoice] = [
-                .spatial(subtractsGreen: false, predicts: false), .spatial(subtractsGreen: true, predicts: false),
-                .spatial(subtractsGreen: false, predicts: true), .spatial(subtractsGreen: true, predicts: true),
-            ]
-            if let palette = image.pixels.withElementSpan({ Palette($0) }) {
-                candidates.append(.palette(palette))
-            }
-            choice = candidates[0]
-            var smallest = Int.max
-            for candidate in candidates {
-                var counter = BitWriter(counting: ())
-                write(&image, choice: candidate, configuration: trial, to: &counter)
-                let size = counter.byteCount
-                reload(&image)
-                if size < smallest {
-                    smallest = size
-                    choice = candidate
-                }
+        }
+
+        // Each choice is tried with the fastest settings, which rank the choices well enough
+        // for a fraction of the time.
+        let trial = Configuration(.fast)
+        var candidates: [TransformChoice] = [
+            .spatial(subtractsGreen: false, predicts: false), .spatial(subtractsGreen: true, predicts: false),
+            .spatial(subtractsGreen: false, predicts: true), .spatial(subtractsGreen: true, predicts: true),
+        ]
+        if let palette = image.pixels.withElementSpan({ Palette($0) }) {
+            candidates.append(.palette(palette))
+        }
+        var best = (choice: candidates[0], cost: UInt64.max)
+        for candidate in candidates {
+            var counter = BitWriter(counting: ())
+            write(&image, choice: candidate, configuration: trial, to: &counter)
+            let cost = UInt64(counter.byteCount)
+            reload(&image)
+            if cost < best.cost {
+                best = (candidate, cost)
             }
         }
-        var writer = BitWriter(appendingTo: container.header, trailerByteCount: container.trailerByteCount)
-        write(&image, choice: choice, configuration: configuration, to: &writer)
-        return try container.finish(writer.finish())
+        return best
     }
 
     /// Applies the transforms of `choice` and writes the bitstream.
-    private static func write(
+    static func write(
         _ image: inout ARGBImage,
         choice: TransformChoice,
         configuration: Configuration,

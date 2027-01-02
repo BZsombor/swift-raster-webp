@@ -26,6 +26,16 @@ let file = try WebPEncoder.encodeLossless(
 )
 ```
 
+Encode an animation from images of the whole canvas:
+
+```swift
+var encoder = try WebPAnimationEncoder(width: 640, height: 480)
+for image in images {
+    try encoder.appendLossless(image, duration: .milliseconds(40))
+}
+let file = try encoder.finish()
+```
+
 The encoder reads `WebPPixelFormat` and `WebPImage` from RasterWebPCore, which this module re-exports, so a decoded image can be encoded again directly.
 
 ## Topics
@@ -33,6 +43,7 @@ The encoder reads `WebPPixelFormat` and `WebPImage` from RasterWebPCore, which t
 ### Encoding
 
 - ``WebPEncoder``
+- ``WebPAnimationEncoder``
 
 ### Configuring the encoder
 

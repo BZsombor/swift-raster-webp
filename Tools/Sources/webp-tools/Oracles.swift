@@ -2,20 +2,21 @@ import Foundation
 
 /// Compiles `Tools/Oracle/anim-oracle.c` against the installed libwebp and returns the program.
 func buildAnimationOracle(in work: URL) throws -> URL {
-    try buildOracle("anim-oracle", library: "libwebpdemux", in: work)
+    try buildOracle("anim-oracle", libraries: ["libwebpdemux"], in: work)
 }
 
 /// Compiles `Tools/Oracle/lossless-oracle.c` against the installed libwebp and returns the program.
 func buildLosslessOracle(in work: URL) throws -> URL {
-    try buildOracle("lossless-oracle", library: "libwebp", in: work)
+    try buildOracle("lossless-oracle", libraries: ["libwebpmux", "libwebp"], in: work)
 }
 
 /// Compiles one of the C programs in `Tools/Oracle` with the flags that `pkg-config` gives for
-/// a libwebp library.
-private func buildOracle(_ name: String, library: String, in work: URL) throws -> URL {
-    let flags = try runTool("pkg-config", ["--cflags", "--libs", library])
+/// the libwebp libraries.
+private func buildOracle(_ name: String, libraries: [String], in work: URL) throws -> URL {
+    let flags = try runTool("pkg-config", ["--cflags", "--libs"] + libraries)
     guard flags.succeeded else {
-        throw ToolFailure(description: "pkg-config cannot find \(library): \(flags.output)")
+        let names = libraries.joined(separator: " and ")
+        throw ToolFailure(description: "pkg-config cannot find \(names): \(flags.output)")
     }
     let source = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()

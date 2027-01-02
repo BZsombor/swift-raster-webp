@@ -41,6 +41,7 @@ Watch for these differences:
 | `WebPConfig.method` and `quality`, for lossless files | `WebPLosslessEncodingOptions.effort` |
 | `WebPConfig.exact` | `WebPLosslessEncodingOptions.preservesTransparentColor` |
 | `WebPMuxSetChunk` for metadata | The `metadata` parameter of `encodeLossless` |
+| `WebPAnimEncoder`, for lossless frames | `WebPAnimationEncoder` |
 
 libwebp changes the color of fully transparent pixels by default, even in lossless files. This package keeps it. To get libwebp's behavior, which usually makes smaller files, turn that off:
 
@@ -48,6 +49,8 @@ libwebp changes the color of fully transparent pixels by default, even in lossle
 let options = WebPLosslessEncodingOptions(preservesTransparentColor: false)
 let file = try WebPEncoder.encodeLossless(pixels, width: 640, height: 480, options: options)
 ```
+
+`WebPAnimEncoderAdd` takes the time at which a frame starts, while `WebPAnimationEncoder` takes how long it is shown. It also keeps frames that change nothing, which libwebp merges with the one before.
 
 The encoder expects straight alpha and reports an error for a `WebPImage` with premultiplied alpha.
 
@@ -63,7 +66,7 @@ let image = try WebPDecoder.decodeCGImage(bytes)
 
 This package has no counterpart for these features of libwebp:
 
-- lossy and near-lossless encoding, and encoding animations;
+- lossy and near-lossless encoding, also for the frames of an animation;
 - decoding a file while it arrives;
 - scaling or cropping while decoding;
 - decoding to YUV, or to pixels of 16 bits;

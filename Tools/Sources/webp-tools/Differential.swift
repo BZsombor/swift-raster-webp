@@ -118,19 +118,9 @@ func runAnimationDifferentialTest(iterations: Int, seed: UInt64) throws {
             try requireTool(arguments[0], Array(arguments.dropFirst()) + ["-o", animation.path])
 
             let expected = try renderAnimation(animation, oracle: oracle)
-            var decoder = try WebPAnimationDecoder([UInt8](try Data(contentsOf: animation)))
-            var frames: [OracleFrame] = []
-            while let frame = try decoder.nextFrame() {
-                let hash = frame.image.pixels.withUnsafeBytes(fnv1a)
-                let endTime = Int(((frame.timestamp + frame.duration) / .milliseconds(1)).rounded())
-                frames.append(OracleFrame(endTime: endTime, hash: hash))
-            }
             frameCount += expected.count
 
-            let agrees =
-                frames.count == expected.count
-                && zip(frames, expected).allSatisfy { $0.hash == $1.hash && $0.endTime == $1.endTime }
-            if !agrees {
+            if try decodeAnimation(animation) != expected {
                 mismatchCount += 1
                 print("mismatch at iteration \(iteration): \(arguments.joined(separator: " "))")
             }
@@ -204,7 +194,7 @@ private func randomEncodedAnimation(_ generator: inout SplitMix64, in work: URL)
     return arguments
 }
 
-private func randomFrameImage(width: Int, height: Int, _ generator: inout SplitMix64) -> TestImage {
+func randomFrameImage(width: Int, height: Int, _ generator: inout SplitMix64) -> TestImage {
     switch generator.next(upTo: 3) {
     case 0:
         return .gradient(width: width, height: height, translucent: generator.next(upTo: 2) == 0)
