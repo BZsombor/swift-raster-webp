@@ -26,6 +26,15 @@ let file = try WebPEncoder.encodeLossless(
 )
 ```
 
+Encode a photo with loss, which makes a much smaller file that looks similar:
+
+```swift
+let options = WebPLossyEncodingOptions(quality: 80)    // from 0 to 100, 75 by default
+let file = try WebPEncoder.encodeLossy(pixels, width: 640, height: 480, options: options)
+```
+
+Transparency stays exact, except that the color of fully transparent pixels is not kept. Colors are stored at half the resolution, so text and thin lines in strong colors get softer. Such images, and those with few colors, are often better without loss.
+
 Encode an animation from images of the whole canvas:
 
 ```swift
@@ -48,4 +57,5 @@ The encoder reads `WebPPixelFormat` and `WebPImage` from RasterWebPCore, which t
 ### Configuring the encoder
 
 - ``WebPLosslessEncodingOptions``
+- ``WebPLossyEncodingOptions``
 - ``WebPEncodingEffort``

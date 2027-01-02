@@ -4,7 +4,7 @@
     python3 Scripts/extract-vp8-tables.py [rfc6386.txt]
 
 Without an argument, the RFC is downloaded from rfc-editor.org. The output replaces
-Sources/RasterWebPDecoder/Lossy/VP8Tables.swift.
+Sources/RasterWebPCore/Lossy/VP8Tables.swift.
 """
 
 import pathlib
@@ -13,7 +13,7 @@ import sys
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "Sources/RasterWebPDecoder/Lossy/VP8Tables.swift"
+OUTPUT = ROOT / "Sources/RasterWebPCore/Lossy/VP8Tables.swift"
 
 TABLES = [
     # (Swift name, C declaration that starts the table, section, expected count, element type, comment)
@@ -83,7 +83,7 @@ def main():
         "// The tables are Copyright (c) 2010, 2011, Google Inc. All rights reserved. Their BSD license is in",
         "// THIRD_PARTY_NOTICES.md.",
         "",
-        "enum VP8Tables {",
+        "package enum VP8Tables {",
     ]
     for name, declaration, section, count, element, comment in TABLES:
         values = extract(lines, declaration)
@@ -92,7 +92,7 @@ def main():
         output.append(f"    /// {comment}")
         output.append("    ///")
         output.append(f"    /// RFC 6386, section {section}.")
-        output.append(f"    static let {name}: [{element}] = [")
+        output.append(f"    package static let {name}: [{element}] = [")
         for row in range(0, len(values), 16):
             output.append("        " + ", ".join(str(value) for value in values[row:row + 16]) + ",")
         output.append("    ]")

@@ -245,6 +245,24 @@
             #expect(try WebPMetadata(parsing: file(displayP3, metadata)) == metadata)
         }
 
+        @Test("A lossy file has the size, alpha and color space of the image")
+        func lossy() throws {
+            let image = try makeImage(
+                premultiply(everyAlpha),
+                width: 256,
+                height: 256,
+                colorSpace: displayP3,
+                info: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            let metadata = WebPMetadata(exif: [1, 2])
+            let file = try WebPEncoder.encodeLossy(image, metadata: metadata)
+            let decoded = try WebPDecoder.decode(file)
+            #expect(decoded.width == 256 && decoded.height == 256)
+            #expect(everyAlpha.indices.allSatisfy { $0 % 4 != 3 || decoded.pixels[$0] == everyAlpha[$0] })
+            let stored = try WebPMetadata(parsing: file)
+            #expect(stored.exif == [1, 2] && stored.makeColorSpace()?.name == CGColorSpace.displayP3)
+        }
+
         @Test("Images of other formats are converted")
         func otherFormats() throws {
             func decoded(_ image: CGImage) throws -> [UInt8] {

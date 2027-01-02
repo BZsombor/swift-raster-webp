@@ -45,9 +45,11 @@ struct RIFFWriter {
     }
 
     /// The bytes before the image data. ``finish(_:)`` fills in the size of the file.
-    func header(hasAlpha: Bool) -> [UInt8] {
+    ///
+    /// A lossy image with an `ALPH` chunk needs the extended format even without metadata.
+    func header(hasAlpha: Bool, isExtended: Bool = false) -> [UInt8] {
         var header = Array("RIFF".utf8) + [0, 0, 0, 0] + Array("WEBP".utf8)
-        guard loopCount != nil || iccProfile != nil || exif != nil || xmp != nil else {
+        guard isExtended || loopCount != nil || iccProfile != nil || exif != nil || xmp != nil else {
             return header
         }
 

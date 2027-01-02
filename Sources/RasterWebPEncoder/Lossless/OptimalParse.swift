@@ -7,6 +7,11 @@ extension MatchFinder {
         /// The most chain links followed at a position.
         let chainDepth: Int
 
+        /// How many of the 120 short distance codes are tried at every position. They are the
+        /// cheapest copies, but where few different pixels repeat all the time, the chains end
+        /// before they reach the rows above.
+        let shortCodeCount: Int
+
         /// A copy at least this long is taken without looking at the positions inside it, which
         /// keeps the time linear in long runs.
         let longLength: Int
@@ -53,8 +58,10 @@ extension MatchFinder {
         let cacheShift = UInt32(truncatingIfNeeded: 32 &- cacheBits)
 
         // The copies found at a position: their lengths, distances and distance costs.
-        let candidateCapacity = settings.chainDepth &+ 2
+        let candidateCapacity = settings.chainDepth &+ settings.shortCodeCount &+ 2
         var candidates = [Int](repeating: 0, count: 3 &* candidateCapacity)
+
+        let shortDistances = (0..<settings.shortCodeCount).map { CopyCodes.distance(shortCode: $0 + 1, width: width) }
 
         costs.values.withElementSpan { values in
             var lengthCosts = [UInt32](repeating: 0, count: Parse.maximumLength &+ 1)
@@ -104,6 +111,13 @@ extension MatchFinder {
                                 if position >= width, width > 1 {
                                     let length = matchLength(pixels, position, position &- width, maximumLength)
                                     if length > 0 { add(length, width) }
+                                }
+                                for distance in shortDistances where distance <= position && longest < maximumLength {
+                                    let source = position &- distance
+                                    if pixels[source &+ longest] == pixels[position &+ longest] {
+                                        let length = matchLength(pixels, position, source, maximumLength)
+                                        if length > longest { add(length, distance) }
+                                    }
                                 }
                                 if maximumLength >= 2, longest < maximumLength {
                                     insert(upTo: position)

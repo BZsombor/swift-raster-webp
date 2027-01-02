@@ -1,6 +1,6 @@
 # M7: animation encoder performance
 
-Measured on an Apple M5 with macOS 27.3.1 and Swift 6.4.4, on one thread, in a release build. The reference is libwebp 1.6.0's `WebPAnimEncoder` with the settings of `img2webp -lossless -exact`, with and without `-min_size`, through `Tools/Oracle/lossless-oracle.c`, on the same machine and in the same run. `WebPAnimDecoder` renders every file of this package to exactly the encoded frames.
+Measured on an Apple M5 with macOS 27.3.1 and Swift 6.4.4, on one thread, in a release build. The reference is libwebp 1.6.0's `WebPAnimEncoder` with the settings of `img2webp -lossless -exact`, with and without `-min_size`, through `Tools/Oracle/encoder-oracle.c`, on the same machine and in the same run. `WebPAnimDecoder` renders every file of this package to exactly the encoded frames.
 
 Each animation has ten frames of 40 milliseconds. They are put together from images of the [encoder corpus](m5-vp8l-encoder.md): a repeatable measure of typical changes between frames, not recordings. Real animations can give other results. Reproduce the tables with:
 

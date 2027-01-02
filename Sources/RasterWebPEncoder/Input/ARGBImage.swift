@@ -64,6 +64,16 @@ struct ARGBImage: ~Copyable {
         }
     }
 
+    /// Moves alpha to the green channel, where an `ALPH` chunk stores it (RFC 9649,
+    /// section 2.7.1.2), and clears the others.
+    mutating func keepOnlyAlpha() {
+        pixels.withMutableElementSpan { pixels in
+            for index in pixels.indices {
+                pixels[index] = 0xFF00_0000 | (pixels[index] &>> 16) & 0xFF00
+            }
+        }
+    }
+
     /// Sets every fully transparent pixel to 0.
     private mutating func clearTransparentColor() {
         pixels.withMutableElementSpan { pixels in
@@ -74,20 +84,24 @@ struct ARGBImage: ~Copyable {
     }
 
     /// Converts the caller's pixels and returns the bitwise AND of their alpha values.
-    private static func load(
+    ///
+    /// `pixelsPerRow` is the distance between the starts of rows in `pixels`, if it is not `width`.
+    static func load(
         _ source: Span<UInt8>,
         into pixels: inout [UInt32],
         width: Int,
         height: Int,
         bytesPerRow: Int,
-        format: WebPPixelFormat
+        format: WebPPixelFormat,
+        pixelsPerRow: Int? = nil
     ) -> UInt32 {
+        let pixelsPerRow = pixelsPerRow ?? width
         var opaque: UInt32 = 0xFF
         pixels.withMutableElementSpan { output in
             var row = 0
             while row < height {
                 let input = row &* bytesPerRow
-                let start = row &* width
+                let start = row &* pixelsPerRow
                 switch format.layout {
                 case .rgba: opaque &= Self.convert(source, input, &output, start, width, red: 0, blue: 2, alpha: 3)
                 case .bgra: opaque &= Self.convert(source, input, &output, start, width, red: 2, blue: 0, alpha: 3)
@@ -101,7 +115,7 @@ struct ARGBImage: ~Copyable {
     }
 
     /// Checks the size and the memory layout of an image.
-    private static func validate(
+    static func validate(
         _ byteCount: Int,
         width: Int,
         height: Int,

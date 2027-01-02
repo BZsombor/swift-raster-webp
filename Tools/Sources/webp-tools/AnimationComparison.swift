@@ -13,7 +13,7 @@ func compareAnimations(corpus: URL) throws {
 
     try withTemporaryDirectory { work in
         let decoder = try buildAnimationOracle(in: work)
-        let encoder = try buildLosslessOracle(in: work)
+        let encoder = try buildEncoderOracle(in: work)
         let file = work.appendingPathComponent("animation.webp")
         for (name, frames) in animations {
             let expected = frames.enumerated().map { index, frame in
